@@ -394,3 +394,44 @@ test("ping 的回應由連線層處理；房間規則層的 tick 對沒有人斷
   m.tick(); m.tick();
   assert.equal(a.inbox.length, before);
 });
+
+test("競爭模式：房主和其他玩家一樣會被命中、扣血、被淘汰；房主也能命中別人", () => {
+  let clock = 1_000_000;
+  const m = new RoomManager({ now: () => clock });
+  const host = connect(m, "host"), guest = connect(m, "guest");
+  m.join(host.player, { code: "HOST01", mode: "arena" });
+  m.join(guest.player, { code: "HOST01", mode: "arena" });
+  assert.equal(m.start(host.player).ok, true);
+  m.move(host.player, 0.3, 0.3);
+  m.move(guest.player, 0.4, 0.4);
+  assert.equal(m.hit(guest.player, "host", 10), true, "訪客打房主");
+  assert.equal(host.player.hp, MATCH_RULES.playerHp - 10);
+  assert.equal(host.last("combat").players.find((p) => p.id === "host").hp, MATCH_RULES.playerHp - 10, "房主收到自己的新血量");
+  assert.equal(m.hit(host.player, "guest", 10), true, "房主打訪客");
+  assert.equal(guest.player.hp, MATCH_RULES.playerHp - 10);
+  // 打到房主血量歸零 → 淘汰、對戰結束、訪客獲勝
+  for (let i = 0; i < 6 && host.player.alive; i++) { clock += 2000; m.hit(guest.player, "host", MATCH_RULES.maxHitDamage); }
+  assert.equal(host.player.alive, false);
+  assert.equal(host.last("end")?.result.winnerId, "guest");
+});
+
+test("競爭模式：房主重置後再開一場，所有人的血量與存活狀態都回到初始", () => {
+  let clock = 1_000_000;
+  const m = new RoomManager({ now: () => clock });
+  const host = connect(m, "host"), guest = connect(m, "guest");
+  m.join(host.player, { code: "HOST02", mode: "arena" });
+  m.join(guest.player, { code: "HOST02", mode: "arena" });
+  m.start(host.player);
+  m.move(host.player, 0.3, 0.3); m.move(guest.player, 0.4, 0.4);
+  m.hit(guest.player, "host", 30);
+  assert.equal(host.player.hp, MATCH_RULES.playerHp - 30);
+  assert.equal(m.reset(host.player), false, "對戰中不能重置");
+  // 結束這一場：把訪客打到淘汰
+  for (let i = 0; i < 8 && guest.player.alive; i++) { clock += 2000; m.hit(host.player, "guest", MATCH_RULES.maxHitDamage); }
+  assert.equal(guest.player.alive, false);
+  assert.equal(m.reset(host.player), true);
+  assert.equal(host.player.hp, MATCH_RULES.playerHp);
+  assert.equal(guest.player.hp, MATCH_RULES.playerHp);
+  assert.equal(m.start(host.player).ok, true, "可以再開一場");
+  assert.equal(guest.last("started")?.mode, "arena", "訪客也收到新一場的 started");
+});

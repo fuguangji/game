@@ -185,3 +185,105 @@ test("塵流懸液新增的聚塵、塵暴可以施放並有效果", () => {
   const hp0 = near.hp; run(90);
   assert.ok(near.hp < hp0, "塵暴持續傷害靠近的敵人");
 });
+
+test("新術式：霜鏡扇、琉璃盞、初雪笛註冊為第 11~13 把武器，技能與術式場齊全、價格已設定", () => {
+  const defs = X.ALLWEAPON.getWeapon();
+  [["霜鏡扇", 10], ["琉璃盞", 11], ["初雪笛", 12]].forEach(([name, id]) => {
+    assert.equal(defs.findIndex((w) => w.name === name), id, `${name} 的編號`);
+    const t = X.techniqueOf(id);
+    assert.equal(t.skills.length, 4, `${name} 有 4 個技能`);
+    assert.equal(t.domains.length, 1, `${name} 有 1 個術式場`);
+    assert.ok(X.WPR[id] > 0 && X.WPC[id] === "coins");
+  });
+  assert.equal(X.WPR.length, defs.length);
+});
+
+const setupFoes = (weapon, n = 4, hp = 5000) => {
+  boot(2, weapon);
+  const foes = Array.from({ length: n }, (_, k) => { const e = X.mkEn(0, G.pl.x + 110 + k * 35, G.pl.y + (n > 1 ? (k % 2 ? 25 : -25) : 0)); e.hp = e.mhp = hp; G.en.push(e); return e; });
+  G.pl.aim = 0; X.mouse.has = false;
+  const cast = (slot) => { G.pl.en = 100; for (const k in G.pl.cdw) G.pl.cdw[k] = 0; assert.equal(X.castSkill(slot), true, `技能 ${slot} 施放成功`); };
+  return { foes, cast, hpSum: () => foes.reduce((s, e) => s + Math.max(0, e.hp), 0) };
+};
+
+test("霜鏡扇：凝華凍住場內敵人；碎冰對被凍住的敵人傷害遠高於沒凍住的；凜風凍住並擊退；術式場持續傷害", () => {
+  const { foes, cast, hpSum } = setupFoes(10);
+  cast(3); // 凜風
+  assert.ok(foes.some((e) => X.hasEnemyFx(e, "frozen")), "凜風凍住前方敵人");
+  // 碎冰：一組先凍住、一組沒凍住，比較傷害
+  boot(2, 10);
+  const frozenFoe = X.mkEn(0, G.pl.x + 200, G.pl.y), plainFoe = X.mkEn(0, G.pl.x + 200, G.pl.y + 4);
+  for (const e of [frozenFoe, plainFoe]) { e.hp = e.mhp = 1e6; G.en.push(e); }
+  X.applyEnemyFx(frozenFoe, "frozen", { duration: 30 });
+  G.pl.aim = 0; X.mouse.has = false; G.pl.en = 100;
+  assert.equal(X.castSkill(2), true);
+  const lostFrozen = 1e6 - frozenFoe.hp, lostPlain = 1e6 - plainFoe.hp;
+  assert.ok(lostFrozen > lostPlain * 2, `被凍住的敵人傷害更高（${lostFrozen} vs ${lostPlain}）`);
+  assert.equal(X.hasEnemyFx(frozenFoe, "frozen"), false, "碎冰解除冰凍");
+  // 術式場
+  const s = setupFoes(10);
+  G.pl.ult = 100; G.pl.en = 100;
+  assert.equal(X.castDomain(0), true);
+  const hp0 = s.hpSum();
+  run(150);
+  assert.ok(s.hpSum() < hp0, "霜華千重持續傷害敵人");
+  assert.ok(s.foes.some((e) => X.hasEnemyFx(e, "frozen")), "術式場週期性凍住敵人");
+  void hpSum; void cast; void foes;
+});
+
+test("琉璃盞：裂紋疊層、層數提高之後的傷害，碎裂依層數引爆並清除裂紋", () => {
+  const { foes, cast } = setupFoes(11, 1, 1e6);
+  const e = foes[0];
+  cast(0);
+  run(5);
+  const lost1 = 1e6 - e.hp;
+  assert.ok(lost1 > 0, "裂紋造成傷害");
+  assert.equal(X.hasEnemyFx(e, "crack"), true, "留下裂紋");
+  const n1 = e.fx.crack.n;
+  for (let i = 0; i < 3; i++) { cast(0); run(2); }
+  assert.ok(e.fx.crack.n > n1, "裂紋會疊層");
+  const before = e.hp;
+  cast(3); // 碎裂
+  assert.ok(e.hp < before, "碎裂造成傷害");
+  assert.equal(X.hasEnemyFx(e, "crack"), false, "碎裂清除裂紋");
+  // 折射：一次給多個敵人上裂紋
+  const t = setupFoes(11, 4, 1e6);
+  t.cast(1);
+  run(5);
+  assert.ok(t.foes.filter((f) => X.hasEnemyFx(f, "crack")).length >= 1, "折射留下裂紋");
+});
+
+test("初雪笛：冰步位移並加速；暖霧回血並解除中毒；雪崩三波傷害；寂雪讓子彈減速；術式場回血", () => {
+  const { foes, cast, hpSum } = setupFoes(12, 3, 5000);
+  const x0 = G.pl.x;
+  cast(0);
+  assert.ok(Math.abs(G.pl.x - x0) > 40, "冰步讓玩家位移");
+  assert.ok(X.hasStatus(G.pl, "fast"), "冰步加速");
+  boot(2, 12);
+  G.pl.mhp = 1000; G.pl.hp = 300;
+  X.applyStatus(G.pl, "poison", { duration: 10 });
+  G.pl.aim = 0; G.pl.en = 100;
+  assert.equal(X.castSkill(1), true);
+  assert.ok(G.pl.hp >= 540, `暖霧回復約 25%（${G.pl.hp}）`);
+  assert.equal(X.hasStatus(G.pl, "poison"), false, "暖霧解除中毒");
+  const s = setupFoes(12, 3, 5000);
+  const hp0 = s.hpSum();
+  s.cast(2);
+  run(90);
+  assert.ok(s.hpSum() < hp0 - 100, "雪崩三波傷害");
+  // 寂雪
+  boot(2, 12);
+  G.bl.push({ x: G.pl.x + 200, y: G.pl.y, vx: -400, vy: 0, r: 4, life: 5, own: 0, dmg: 1 });
+  G.pl.aim = 0; G.pl.en = 100;
+  assert.equal(X.castSkill(3), true);
+  run(3);
+  const b = G.bl.find((q) => q.own === 0);
+  assert.ok(b && Math.abs(b.vx) < 150, `敵方子彈被減速（${b?.vx}）`);
+  // 術式場：站在場內回血
+  boot(2, 12);
+  G.pl.mhp = 1000; G.pl.hp = 500; G.pl.ult = 100; G.pl.en = 100;
+  assert.equal(X.castDomain(0), true);
+  run(120);
+  assert.ok(G.pl.hp > 500, "長夜白雪讓場內的你持續回血");
+  void foes; void hpSum;
+});

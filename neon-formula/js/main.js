@@ -47,6 +47,7 @@ import { initTechniques } from "./game/techniques.js";
 // 遊戲允許訪客直接遊玩；只在瀏覽器啟動共用 Auth，絕不阻塞遊戲啟動。
 if (typeof window !== "undefined" && window.location?.origin) {
   accountService.addEventListener("change", refreshAccountLabel);
+  accountService.warmUp(); // 提早喚醒休眠中的免費主機，雲端同步與線上聯機才不用等
   void accountService.restore().catch((error) => console.warn("[account] Firebase auth restore failed", error)).finally(announceLoginReturn);
 }
 

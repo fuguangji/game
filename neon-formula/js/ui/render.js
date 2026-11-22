@@ -43,7 +43,7 @@ function paintWall(c, v, x, y, h) {
   c.lineWidth = 2;
   if (v < 0) {
     c.fillStyle = "rgba(168,85,247,.22)";
-    c.strokeStyle = "#5fa88f";
+    c.strokeStyle = "#d6f0ff";
     c.fillRect(x + 3, y + 3, T - 6, T - 6);
     c.strokeRect(x + 3, y + 3, T - 6, T - 6);
     c.beginPath();
@@ -104,7 +104,7 @@ function wallSprite(v, i, j, scale) {
 // 繪製整個場景（地圖、物件、特效、HUD）
 export function render() {
   cx.setTransform(G.DPR, 0, 0, G.DPR, 0, 0);
-  cx.fillStyle = "#06100d";
+  cx.fillStyle = "#7fa9c4"; // 冰霧：場地外是淡藍霧色
   cx.fillRect(0, 0, G.W, G.H);
   const VW = G.W / G.S,
     VH = G.H / G.S,
@@ -118,7 +118,7 @@ export function render() {
     -(G.camx + ox) * G.DPR * G.S,
     -(G.camy + oy) * G.DPR * G.S,
   );
-  cx.fillStyle = "#08120f";
+  cx.fillStyle = "#34607d"; // 場地地面：偏亮的冰藍灰，霓虹色在上面仍然清楚
   cx.fillRect(0, 0, MW, MW);
   if (G.bti > 0.01) {
     cx.globalAlpha = G.bti * 0.12;
@@ -130,7 +130,7 @@ export function render() {
     i1 = Math.min(N - 1, Math.ceil((G.camx + VW) / T)),
     j0 = Math.max(0, Math.floor(G.camy / T)),
     j1 = Math.min(N - 1, Math.ceil((G.camy + VH) / T));
-  cx.strokeStyle = G.bti > 0.05 ? G.bcol : "rgba(143,227,207,.07)";
+  cx.strokeStyle = G.bti > 0.05 ? G.bcol : "rgba(225,245,255,.16)";
   cx.globalAlpha = G.bti > 0.05 ? 0.09 + 0.05 * Math.sin(G.time * 3) * G.bti : 1;
   cx.lineWidth = 1;
   cx.beginPath();
@@ -155,7 +155,7 @@ export function render() {
       else paintWall(cx, v, i * T, j * T, cellHash(i, j)); // 不支援離屏畫布時的退路
     }
   drawTiles(cx, i0, i1, j0, j1, G.time); // 特殊方塊（見 tiles.js）
-  cx.strokeStyle = G.bti > 0.05 ? G.bcol : "#5fa88f";
+  cx.strokeStyle = G.bti > 0.05 ? G.bcol : "#d6f0ff";
   cx.lineWidth = 3;
   cx.strokeRect(0, 0, MW, MW);
   for (const q of G.pk) {

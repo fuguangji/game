@@ -9,3 +9,6 @@ import "./jiyin.js";
 import "./fuzhou.js";
 import "./fubiao.js";
 import "./leiyuan.js";
+import "./shuangjing.js";
+import "./liuli.js";
+import "./chuxue.js";

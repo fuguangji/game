@@ -1,0 +1,129 @@
+/* ================================================================
+   玻璃 × 冰霧 主題
+   載入順序：放在 index 的內嵌 <style> 之後，用同樣的變數名稱與較後的順序蓋過舊的暗色。
+   要微調整體色調，只需要改下面 :root 的變數。
+   ================================================================ */
+:root {
+  color-scheme: light;
+  --bg: #cfe4f1;
+  --c: #1c78b0;
+  --t: #11304a;
+  --mu: #4a6b85;
+  --sub: #55768f;
+  --m: #d23f68;
+  --g: #9a6d12;
+  --ln: rgba(255, 255, 255, 0.75);
+  --p0: rgba(255, 255, 255, 0.38);
+  --p1: rgba(255, 255, 255, 0.5);
+  --p2: rgba(255, 255, 255, 0.64);
+  --p3: rgba(255, 255, 255, 0.82);
+  --glass-blur: blur(16px) saturate(1.35);
+  --glass-edge: 1px solid rgba(255, 255, 255, 0.75);
+  --glass-shadow: 0 8px 28px rgba(40, 95, 135, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --frost: #f4fbff;
+  --cut: none;
+}
+
+/* ---------- 背景：冰藍漸層 + 緩慢飄動的霧 ---------- */
+html, body { background: var(--bg); }
+#ov {
+  background:
+    radial-gradient(900px 560px at 12% -10%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(800px 600px at 95% 105%, rgba(160, 210, 240, 0.8), transparent 70%),
+    linear-gradient(160deg, #e3f2fa 0%, #bcdcee 55%, #a9cfe6 100%);
+}
+#ov::before, #ov::after {
+  content: ""; position: absolute; inset: -20%; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(closest-side at 20% 30%, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(closest-side at 75% 60%, rgba(255, 255, 255, 0.55), transparent),
+    radial-gradient(closest-side at 45% 85%, rgba(220, 240, 255, 0.6), transparent);
+  filter: blur(30px);
+  animation: glassFog 38s ease-in-out infinite alternate;
+}
+#ov::after { animation-duration: 55s; animation-direction: alternate-reverse; opacity: 0.7; }
+#ov > * { position: relative; z-index: 1; }
+@keyframes glassFog {
+  from { transform: translate3d(-4%, -2%, 0) scale(1); }
+  to { transform: translate3d(5%, 3%, 0) scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) { #ov::before, #ov::after { animation: none; } }
+
+/* ---------- 玻璃面板 ---------- */
+.x-rail, .x-pn, .x-cd, .x-sheet, .x-cmp, .x-empty, .x-rs, .rdc, #rdi, .x-elw,
+.ns-feature-card, .ns-account-doc > .x-pn, .ns-sync-card, .ns-syncbox, .ns-stat,
+.ns-account-doc .x-kv4 > div, .ol-card, .ns-coach-card, .ns-toast, .x-seq li {
+  background: var(--p1);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-edge);
+  border-radius: 14px;
+  box-shadow: var(--glass-shadow);
+  clip-path: none;
+  color: var(--t);
+}
+.x-rail { border-radius: 0 18px 18px 0; border-left: 0; background: var(--p0); }
+.x-cd.on { background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), var(--p1); box-shadow: var(--glass-shadow), 0 0 0 2px rgba(28, 120, 176, 0.45); }
+.x-ib, .x-f, .x-sl, .x-wb, .x-cur span, .x-ul kbd, .ns-option, .ns-feature-status {
+  background: var(--p2); border: 1px solid rgba(255, 255, 255, 0.7); color: var(--t);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.x-tab { color: var(--mu); }
+.x-tab.on { color: var(--c); background: linear-gradient(90deg, rgba(255, 255, 255, 0.7), transparent); }
+.x-tab.on::before { background: var(--c); box-shadow: 0 0 10px rgba(28, 120, 176, 0.5); }
+
+/* ---------- 遮罩與對話框：霧面而不是黑幕 ---------- */
+.x-md, #ps, #sh, #rd, .x-elbk, .ns-dialog, .ol-end, .ns-coach-dim {
+  background: rgba(214, 235, 248, 0.6);
+  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+}
+
+/* ---------- 按鈕與輸入框 ---------- */
+.x-btn, .ns-feature-btn, .ns-eye, .ns-tab {
+  background: var(--p3); color: var(--t);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 2px 10px rgba(40, 95, 135, 0.15), inset 0 1px 0 #fff;
+}
+.x-btn:hover, .ns-feature-btn:hover, .ns-tab:hover { background: #fff; border-color: rgba(28, 120, 176, 0.55); }
+.x-btn.pri, .ns-feature-btn.primary, .ns-tab[aria-selected="true"], .ol-btn, .ns-seg-btn.on {
+  background: linear-gradient(135deg, #3aa3d8, #1c78b0); color: #fff; border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 4px 16px rgba(28, 120, 176, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.ns-input, .ns-feature-row input, .ns-feature-row select, .ns-seg {
+  background: rgba(255, 255, 255, 0.75); color: var(--t); border: 1px solid rgba(120, 170, 205, 0.6);
+}
+.ns-input:focus, .ns-feature-row input:focus, .ns-feature-row select:focus { border-color: var(--c); box-shadow: 0 0 0 3px rgba(28, 120, 176, 0.2); }
+.ns-pill { color: var(--c); border-color: rgba(28, 120, 176, 0.5); }
+.ns-note.ok, .ns-badge.ok, .ns-coach-hint.ok { color: #14805a; border-color: rgba(20, 128, 90, 0.5); }
+.ns-badge.busy { color: var(--c); border-color: rgba(28, 120, 176, 0.5); }
+.ol-card h2, .ns-feature-card h3 { color: var(--c); }
+.ns-feature-card h3:before { background: var(--c); box-shadow: 0 0 10px rgba(28, 120, 176, 0.45); }
+.ns-option input, .ns-skin-tools input[type="range"] { accent-color: var(--c); }
+.ns-feature-gate { background: radial-gradient(ellipse at 0 0, rgba(255, 255, 255, 0.8), transparent 60%), var(--p1); border-color: rgba(28, 120, 176, 0.35); }
+.ns-toast { background: rgba(255, 255, 255, 0.85); }
+
+/* ---------- 遊戲中的 HUD：白霧玻璃小片 ---------- */
+#fs, .tb, #tr, #aa, #qt, .chtoast, .tq-btn, .tq-ring, .tq-meter {
+  background: rgba(244, 251, 255, 0.62);
+  backdrop-filter: blur(10px) saturate(1.3);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  border-color: rgba(255, 255, 255, 0.8);
+  color: var(--t);
+}
+.tq-btn.act, html[data-platform="mobile"] .tq-btn.sel { background: rgba(255, 255, 255, 0.9); }
+.tq-btn .tq-cd { background: rgba(120, 160, 190, 0.55); }
+.tq-btn .tq-t { color: var(--t); }
+.tq-ring.cw { color: var(--c); border-color: var(--c); }
+.ol-strip { background: rgba(244, 251, 255, 0.75); color: var(--t); backdrop-filter: blur(10px); }
+.ol-strip.bad { background: rgba(255, 225, 232, 0.85); color: #a3213f; border-color: rgba(210, 63, 104, 0.6); }
+
+/* ---------- 捲軸與選取 ---------- */
+::selection { background: rgba(28, 120, 176, 0.25); }
+* { scrollbar-color: rgba(28, 120, 176, 0.45) transparent; }
+
+/* 不支援毛玻璃的瀏覽器：用較不透明的底色，維持可讀 */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --p0: rgba(240, 249, 255, 0.92); --p1: rgba(244, 251, 255, 0.95); --p2: #fff; --p3: #fff; }
+  .x-md, #ps, #sh, #rd, .x-elbk, .ns-dialog, .ol-end { background: rgba(214, 235, 248, 0.94); }
+}

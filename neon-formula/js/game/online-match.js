@@ -13,6 +13,8 @@
  *       各端把本地 Boss 血量拉到共用值。Boss 歸零全員勝利；所有人都倒下則失敗。
  *
  * 已知限制（誠實說明）：
+ *   - 對戰中途又收到新的「started」（例如房主很快重置並再開一場，而你還停在上一場的結算畫面）：
+ *     會先收掉上一場、直接進入新的一場；否則你的畫面不會進場，房主就會變成一個人在打、永遠沒人打得到。
  *   - 隊友／對手以「幽靈」呈現，只同步位置與子彈外觀；技能、爆炸、地面效果不會傷害對手，也看不到對方的技能特效。
  *   - 傷害是用戶端回報，伺服器只做上限／頻率／距離檢查（防離譜，不是防外掛）。
  *   - 每位玩家的武器、角色、芯片是各自的存檔；為了公平可以之後加上「統一配置」。
@@ -41,7 +43,8 @@ export const COOP_BOSS_WAVE = 5;
 const MOVE_EVERY = 0.1;
 const DAMAGE_EVERY = 0.2;
 const SHOT_EVERY = 0.08;
-const GHOST_R = 12;
+/** 命中對手幽靈的半徑：比身體稍大，補償 10 Hz 位置回報與網路延遲（太小會讓人打不到對手，看起來像無敵） */
+const GHOST_R = 20;
 const MOB_R = 11;
 const COLORS = ["#22e6ff", "#ff3d9a", "#ffe14a", "#9dff3d"];
 const REMOTE_SHOT_LIFE = 0.9;
@@ -275,7 +278,13 @@ export class OnlineMatch extends EventTarget {
   /* ───────── 對戰開始／結束 ───────── */
 
   #beginBattle(msg) {
-    if (!this.#client || onlineState.active) return;
+    if (!this.#client) return;
+    if (onlineState.active) {
+      // 斷線重連時伺服器會重送 started（resumed）：目前的戰鬥照舊。否則就是新的一場：
+      // 你還停在上一場的結算畫面時，房主可能已經重置並重新開始，這裡要先收掉舊的一場再進場。
+      if (msg.resumed || this.#state.status === "playing") return;
+      this.#endBattle();
+    }
     const arena = msg.mode === "arena";
     onlineState.active = true;
     onlineState.mode = msg.mode;
@@ -307,7 +316,17 @@ export class OnlineMatch extends EventTarget {
     G.pl.y = at.y;
     G.camx = G.pl.x - G.W / G.S / 2;
     G.camy = G.pl.y - G.H / G.S / 2;
-    for (const g of this.#ghosts.values()) { g.alive = true; }
+    for (const [id, g] of this.#ghosts) {
+      // 對手一開始就站在伺服器給的出生點：不要停在大廳時的舊位置，否則開局的前幾個子彈會打在空氣上
+      const sp = msg.spawns?.[id];
+      if (sp && Number.isFinite(sp.x) && Number.isFinite(sp.y)) {
+        const gp = nearestFree(sp.x * MW, sp.y * MW);
+        g.x = g.tx = gp.x;
+        g.y = g.ty = gp.y;
+      }
+      g.alive = true;
+      g.hp = 100;
+    }
 
     if (!arena) this.#spawnRaidBoss(msg);
     fsm.transition("play");
@@ -363,17 +382,20 @@ export class OnlineMatch extends EventTarget {
 
   /* ───────── 競爭模式：血量與命中 ───────── */
 
+  /** 伺服器通知我的血量：本機血條直接採用伺服器的值（不是一路累減），避免本地回血（吸血、補血道具、自然回復）讓畫面上的血量與真正的血量脫節 */
   #applyServerHp(hp) {
     const lost = ((this.#lastServerHp - hp) / 100) * G.pl.mhp;
     this.#lastServerHp = hp;
-    if (!(lost > 0) || fsm.state !== "play") return;
-    G.HF = Math.min(1, Math.max(G.HF, 0.3 + lost / 45));
-    G.HC = "#ff1e3c";
-    G.pl.hf = 0.2;
-    G.shake = Math.max(G.shake, Math.min(20, 3 + lost * 0.4));
-    burst(G.pl.x, G.pl.y, "#ff3d6a", 10, 200, 2.5, 0.5);
-    G.pl.hp -= lost;
-    if (hp <= 0 || G.pl.hp <= 0) {
+    if (fsm.state !== "play") return;
+    if (hp > 0) G.pl.hp = Math.max(1, (hp / 100) * G.pl.mhp);
+    if (lost > 0) {
+      G.HF = Math.min(1, Math.max(G.HF, 0.3 + lost / 45));
+      G.HC = "#ff1e3c";
+      G.pl.hf = 0.2;
+      G.shake = Math.max(G.shake, Math.min(20, 3 + lost * 0.4));
+      burst(G.pl.x, G.pl.y, "#ff3d6a", 10, 200, 2.5, 0.5);
+    }
+    if (hp <= 0) {
       G.pl.hp = 1;
       G.pl.sh = 0;
       G.pl.dashT = 0;
@@ -388,7 +410,7 @@ export class OnlineMatch extends EventTarget {
     const pierce = b.pierce || b.pe;
     for (const g of this.#ghosts.values()) {
       if (!g.alive || b.life <= 0) continue;
-      const dx = g.x - b.x, dy = g.y - b.y, r = GHOST_R + bulletR;
+      const dx = g.tx - b.x, dy = g.ty - b.y, r = GHOST_R + bulletR; // 用最新回報的位置：平滑後的顯示位置會落後最多約 0.1 秒
       if (dx * dx + dy * dy >= r * r || (pierce && b.hit?.includes(g))) continue;
       this.#claim(g.id, b.dmg);
       burst(b.x, b.y, g.col, 6, 160, 2, 0.3);
@@ -439,6 +461,7 @@ export class OnlineMatch extends EventTarget {
     }
     this.#shots.length = w;
     if (fsm.state === "over") G.shown = 1; // 線上對戰不顯示單人結算畫面
+    if (onlineState.pvp && fsm.state === "play" && this.#lastServerHp > 0) G.pl.hp = Math.max(1, (this.#lastServerHp / 100) * G.pl.mhp);
     if (!client) return;
 
     // 位置（合作模式附帶自己的血量比例，給隊友的血條用）

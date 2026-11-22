@@ -70,6 +70,9 @@ await esbuild.build({
 const cssFiles = ["css/account-features.css", "css/profile.css", "css/ui-kit.css"];
 const css = await esbuild.transform(cssFiles.map((f) => readFileSync(path.join(root, f), "utf8")).join("\n"), { loader: "css", minify: true });
 writeFileSync(path.join(dist, "app.css"), css.code);
+// 玻璃主題要排在 index 內嵌 <style> 之後才蓋得過去，所以不併進 app.css，另存一份
+const glass = await esbuild.transform(readFileSync(path.join(root, "css/glass.css"), "utf8"), { loader: "css", minify: true });
+writeFileSync(path.join(dist, "glass.css"), glass.code);
 
 // 3. index.html：由 index.dev.html（開發版，原始模組）產生上線版 index.html
 const devPath = path.join(root, "index.dev.html");
@@ -78,6 +81,7 @@ let html = readFileSync(devPath, "utf8");
 const jsV = hash(path.join(dist, "app.js")), cssV = hash(path.join(dist, "app.css"));
 html = html.replace(/<link rel="stylesheet" href="css\/account-features\.css[^>]*>\s*<link rel="stylesheet" href="css\/profile\.css[^>]*>\s*<link rel="stylesheet" href="css\/ui-kit\.css[^>]*>/,
   `<link rel="stylesheet" href="dist/app.css?v=${cssV}" />`);
+html = html.replace(/<link rel="stylesheet" href="css\/glass\.css[^>]*>/, `<link rel="stylesheet" href="dist/glass.css?v=${hash(path.join(dist, "glass.css"))}" />`);
 html = html.replace(/<script type="module" src="js\/main\.js"><\/script>[^\n]*/, `<script type="module" src="dist/app.js?v=${jsV}"></script>`);
 if (!html.includes("dist/app.js") || !html.includes("dist/app.css")) { console.error("index.dev.html 的資源標籤格式變了，build.mjs 需要跟著更新"); process.exit(1); }
 writeFileSync(path.join(root, "index.html"), html);

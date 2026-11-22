@@ -6,6 +6,16 @@ import { ApiError } from "./api-client.js";
 
 const GUEST = "訪客";
 
+/**
+ * 雲端存檔的「自動金鑰」：玩家不需要設定或記住任何加密密碼，登入後遊戲自動建立／解開金鑰。
+ * 做法是用帳號的 Firebase UID 當作封裝金鑰的密語，所以同一個帳號在任何裝置登入都能解開，
+ * 存檔仍然會先在本機加密與簽章才上傳。
+ * 取捨：這等於把「密碼」換成「帳號本身」——能同時讀到 Firestore 資料並知道 UID 的人（例如管理員）
+ * 理論上可以解開存檔；換來的是不會因為忘記密碼而永遠鎖死。
+ */
+export const autoKeyPassphrase = (uid) => `neon-formula:auto-key:v1:${uid}`;
+const AUTO_RETRY_MS = [4_000, 10_000, 30_000, 60_000];
+
 export class AccountService extends EventTarget {
   #api;
   #auth;
@@ -18,6 +28,10 @@ export class AccountService extends EventTarget {
   #unsubscribeAuth = null;
   #authGeneration = 0;
   #lastWarm = 0;
+  #enabling = null; // 自動啟用雲端存檔進行中的 Promise
+  #legacyLocked = false; // 舊版（用自訂密碼加密）的帳號：自動金鑰解不開，需要輸入當時設定的密碼
+  #autoRetry = null;
+  #autoAttempts = 0;
 
   constructor({ api, auth, crypto }) {
     super();
@@ -29,6 +43,10 @@ export class AccountService extends EventTarget {
   get authReady() { return this.#authStateReady; }
   get signedIn() { return Boolean(this.#user); }
   get unlocked() { return this.#keys !== null; }
+  /** 正在自動啟用雲端存檔（建立或解開金鑰） */
+  get enabling() { return this.#enabling !== null; }
+  /** 這個帳號的金鑰是用舊版自訂密碼加密的：自動金鑰解不開，只能請玩家輸入當時的密碼 */
+  get needsPassword() { return this.#legacyLocked && this.#keys === null; }
   get profile() { return this.#profile; }
   get displayName() { return this.#profile?.displayName || this.#user?.displayName || GUEST; }
   get userId() { return this.#user?.uid ?? this.#profile?.userId ?? null; }
@@ -54,6 +72,9 @@ export class AccountService extends EventTarget {
     this.#user = user ?? null;
     this.#keys = null;
     this.#profile = null;
+    this.#legacyLocked = false;
+    this.#autoAttempts = 0;
+    if (this.#autoRetry) { clearTimeout(this.#autoRetry); this.#autoRetry = null; }
     this.#emit();
     if (this.#user && restoreProfile) this.#restoreProfile(this.#user, this.#authGeneration);
     return true;
@@ -63,6 +84,7 @@ export class AccountService extends EventTarget {
     try {
       await this.#bootstrapProfile(null);
       if (generation === this.#authGeneration && this.#user?.uid === user.uid) this.#emit();
+      await this.enableCloud();
     } catch (error) {
       if (generation === this.#authGeneration && this.#user?.uid === user.uid) {
         this.#emit(error?.message || "無法載入雲端個人資料。");
@@ -95,6 +117,7 @@ export class AccountService extends EventTarget {
       try { await this.#bootstrapProfile(null); this.#emit(); }
       catch (error) { console.warn("[account] restore failed", error); }
     }
+    if (this.#user && this.#profile) await this.enableCloud();
   }
 
   /** 喚醒休眠中的 Render；不需要登入，失敗不影響本機遊戲。 */
@@ -123,22 +146,77 @@ export class AccountService extends EventTarget {
     return profile;
   }
 
-  async #unlockOrCreateKeys(userId, password) {
+  /**
+   * 取得這個帳號的金鑰：還沒有就用自動金鑰建立並註冊；已經有就先用自動金鑰解開，
+   * 解不開（舊版自訂密碼）時再試呼叫端提供的密碼。兩者都不行回傳 false（保持鎖定，等玩家輸入舊密碼）。
+   */
+  async #unlockOrCreateKeys(userId, password = null) {
     const generation = this.#authGeneration;
     this.#assertCurrentUser(userId, generation);
     const record = await this.#api.request("/api/keys");
     this.#assertCurrentUser(userId, generation);
-    if (record.registered) {
-      const keys = await this.#crypto.unlockAccountKeys(userId, password, record);
-      this.#assertCurrentUser(userId, generation);
-      this.#keys = keys;
-    } else {
-      const created = await this.#crypto.createAccountKeys(userId, password);
+    if (!record.registered) {
+      const created = await this.#crypto.createAccountKeys(userId, autoKeyPassphrase(userId));
       this.#assertCurrentUser(userId, generation);
       await this.#api.request("/api/keys", { method: "PUT", body: created.registration });
       this.#assertCurrentUser(userId, generation);
       this.#keys = created.keys;
+      this.#legacyLocked = false;
+      return true;
     }
+    for (const secret of [autoKeyPassphrase(userId), password]) {
+      if (typeof secret !== "string" || !secret) continue;
+      try {
+        const keys = await this.#crypto.unlockAccountKeys(userId, secret, record);
+        this.#assertCurrentUser(userId, generation);
+        this.#keys = keys;
+        this.#legacyLocked = false;
+        return true;
+      } catch (error) {
+        this.#assertCurrentUser(userId, generation); // 帳號已換人就中止；其他錯誤（密語不符）換下一個密語再試
+        if (error?.code === "AUTH_CHANGED") throw error;
+      }
+    }
+    this.#legacyLocked = true;
+    return false;
+  }
+
+  /**
+   * 自動啟用雲端存檔：登入後不需要任何輸入就建立／解開加密金鑰。可以重複呼叫（進行中會共用同一次）。
+   * 網路暫時失敗會自動重試幾次；舊版自訂密碼的帳號會停在「需要密碼」。
+   * @returns {Promise<boolean>} 金鑰是否已解鎖
+   */
+  enableCloud() {
+    if (!this.#user) return Promise.resolve(false);
+    if (this.#keys) return Promise.resolve(true);
+    if (this.#enabling) return this.#enabling;
+    const uid = this.#user.uid;
+    const generation = this.#authGeneration;
+    this.#emit();
+    this.#enabling = (async () => {
+      try {
+        const ok = await this.#unlockOrCreateKeys(uid);
+        this.#autoAttempts = 0;
+        return ok;
+      } catch (error) {
+        if (error?.code !== "AUTH_CHANGED" && generation === this.#authGeneration) this.#scheduleAutoRetry(error);
+        return false;
+      } finally {
+        this.#enabling = null;
+        if (generation === this.#authGeneration) this.#emit();
+      }
+    })();
+    return this.#enabling;
+  }
+
+  #scheduleAutoRetry(error) {
+    if (this.#autoRetry || this.#autoAttempts >= AUTO_RETRY_MS.length) {
+      if (this.#autoAttempts >= AUTO_RETRY_MS.length) this.#emit(error?.message || "暫時無法啟用雲端存檔，請稍後再試。");
+      return;
+    }
+    const wait = AUTO_RETRY_MS[this.#autoAttempts++];
+    this.#autoRetry = setTimeout(() => { this.#autoRetry = null; this.enableCloud(); }, wait);
+    this.#autoRetry?.unref?.(); // 不要讓計時器拖住 Node（測試）結束
   }
 
   async #bootstrapProfile(displayName) {
@@ -222,6 +300,7 @@ export class AccountService extends EventTarget {
     const keys = await this.#crypto.unlockAccountKeys(profile.userId, password, record);
     this.#assertCurrentUser(uid, generation);
     this.#keys = keys;
+    this.#legacyLocked = false;
     this.#emit();
     return { created: false };
   }

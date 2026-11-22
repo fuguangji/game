@@ -40,7 +40,7 @@ export function applyRemoteSave(remoteSave) {
 export async function announceLoginReturn() {
   if (!takeLoginRedirect()) return;
   await accountService.restore().catch(() => {});
-  if (accountService.signedIn) toast(`已從帳號中心登入：${accountService.displayName}。到「個人檔案」解鎖雲端存檔後就會開始同步。`, { type: "success", duration: 6000 });
+  if (accountService.signedIn) toast(`已從帳號中心登入：${accountService.displayName}。雲端存檔會自動啟用並開始同步，不需要設定密碼。`, { type: "success", duration: 6000 });
   else toast("沒有完成登入，目前仍是訪客模式（進度保存在這台裝置）。", { type: "info", duration: 5000 });
 }
 

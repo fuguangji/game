@@ -7,7 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ApiError } from "../js/account/api-client.js";
-import { AccountService } from "../js/account/account-service.js";
+import { AccountService, autoKeyPassphrase } from "../js/account/account-service.js";
 import { AccountView, LOGIN_REDIRECT_FLAG, markLoginRedirect, takeLoginRedirect } from "../js/account/account-view.js";
 import { FakeElement, fakeDocument, installFakeDom } from "./fake-dom.mjs";
 
@@ -72,7 +72,8 @@ test("帳號中心登入 → 已經開著的遊戲頁立刻變成已登入（跨
   await center.logIn({ email: "a@b.co", password: "correct-horse" });
   assert.equal(game.signedIn, true);
   assert.equal(game.userId, "u1");
-  assert.equal(game.unlocked, false, "遊戲這邊拿不到密碼 → 金鑰要在遊戲內另外解鎖");
+  assert.equal(game.unlocked, false, "這個帳號是舊版自訂密碼加密的 → 自動金鑰解不開，等玩家輸入舊密碼");
+  assert.equal(game.needsPassword, true);
 });
 
 test("帳號中心登入、導回遊戲（重新載入頁面）→ 遊戲從共用登入還原，不需要再輸入帳號", async () => {
@@ -118,19 +119,64 @@ test("金鑰：查得到是否已設定；已設定的帳號用密碼解鎖，�
   assert.equal(service.unlocked, true);
 });
 
-test("金鑰：在帳號中心註冊的新帳號還沒有金鑰 → 預設不會偷偷建立，要明確要求才建立並註冊", async () => {
+test("金鑰：新帳號登入後自動建立並註冊金鑰（用自動密語，不需要玩家輸入密碼）", async () => {
   const browser = makeBrowser();
   const { service, api } = makeService(browser, { registered: false });
   await browser.page().signIn("new@b.co");
   await service.restore();
-  assert.equal(await service.keysRegistered(), false);
-  await assert.rejects(service.unlock("whatever-1234"), (e) => e.code === "KEYS_NOT_REGISTERED");
-  assert.equal(service.unlocked, false);
-  assert.ok(!api.log.includes("PUT /api/keys"), "沒有明確要求就不會建立金鑰");
-  assert.deepEqual(await service.unlock("my-new-password", { createIfMissing: true }), { created: true });
-  assert.equal(service.unlocked, true);
-  assert.deepEqual(api.state.registration, { keyId: "k-new" }, "新金鑰的註冊資料已送到伺服器");
+  assert.equal(service.unlocked, true, "restore 之後已自動啟用");
+  assert.equal(service.needsPassword, false);
+  assert.ok(api.log.includes("PUT /api/keys"), "新金鑰已註冊到伺服器");
+  assert.deepEqual(api.state.registration, { keyId: "k-new" });
   assert.equal(await service.keysRegistered(), true);
+  const before = api.log.length;
+  assert.equal(await service.enableCloud(), true, "已啟用時重複呼叫直接成功");
+  assert.equal(api.log.length, before, "不會再打伺服器");
+});
+
+test("金鑰：已用自動密語建立過的帳號，換一台裝置登入也能自動解開", async () => {
+  const browser = makeBrowser();
+  const seen = [];
+  const crypto = {
+    unlockAccountKeys: async (uid, secret) => { seen.push(secret); if (secret !== autoKeyPassphrase(uid)) throw new Error("wrong"); return { id: "k1" }; },
+    createAccountKeys: cryptoFake.createAccountKeys,
+  };
+  const service = new AccountService({ api: makeApi({ registered: true }), auth: browser.page(), crypto });
+  await browser.page().signIn("a@b.co");
+  await service.restore();
+  assert.equal(service.unlocked, true);
+  assert.deepEqual(seen, [autoKeyPassphrase("u1")], "只需要試自動密語");
+});
+
+test("金鑰：舊版用自訂密碼加密的帳號 → 自動解不開，標示需要密碼，輸入舊密碼後解鎖", async () => {
+  const browser = makeBrowser();
+  const { service } = makeService(browser, { registered: true }); // cryptoFake 只認得 correct-horse
+  await browser.page().signIn("a@b.co");
+  await service.restore();
+  assert.equal(service.unlocked, false);
+  assert.equal(service.needsPassword, true);
+  await assert.rejects(service.unlock("wrong"), (e) => e.code === "BAD_PASSWORD");
+  assert.equal(service.needsPassword, true, "密碼錯誤維持需要密碼");
+  await service.unlock("correct-horse");
+  assert.equal(service.unlocked, true);
+  assert.equal(service.needsPassword, false);
+});
+
+test("金鑰：自動啟用遇到網路錯誤不會丟例外，之後可以再試一次", async () => {
+  const browser = makeBrowser();
+  const state = { registered: true, fail: true };
+  const api = makeApi(state);
+  const base = api.request;
+  api.request = async (path, opts) => { if (path === "/api/keys" && state.fail) throw new ApiError("net", { code: "NETWORK" }); return base(path, opts); };
+  const crypto = { ...cryptoFake, unlockAccountKeys: async (uid, secret) => { if (secret !== autoKeyPassphrase(uid)) throw new Error("wrong"); return { id: "k1" }; } };
+  const service = new AccountService({ api, auth: browser.page(), crypto });
+  await browser.page().signIn("a@b.co");
+  await service.restore();
+  assert.equal(service.unlocked, false);
+  assert.equal(service.needsPassword, false, "只是暫時連不上，不是舊密碼帳號");
+  state.fail = false;
+  assert.equal(await service.enableCloud(), true);
+  assert.equal(service.unlocked, true);
 });
 
 test("金鑰：沒登入時查詢或解鎖會得到明確的錯誤", async () => {
@@ -219,12 +265,23 @@ test("sessionStorage 不可用（無痕模式、被禁用）時，導向仍然�
   assert.equal(takeLoginRedirect(), false);
 }));
 
-test("已登入、金鑰已設定：顯示「解鎖」，輸入密碼後呼叫 unlock（不建立新金鑰）", withGlobals(async () => {
-  const svc = fakeViewService({ signedIn: true, userId: "u1", profile: { displayName: "Pilot" } });
+test("已登入、一般帳號、金鑰還沒好：顯示「正在自動啟用」，不要求任何密碼，並主動觸發啟用", withGlobals(async () => {
+  let enabled = 0;
+  const svc = fakeViewService({ signedIn: true, userId: "u2", profile: { displayName: "New" }, needsPassword: false, enabling: false, enableCloud: async () => { enabled++; return false; } });
   const { host } = mountView(svc);
   await new Promise((r) => setImmediate(r));
-  assert.ok(byText(host, "解鎖"), "有解鎖按鈕");
-  assert.ok(!byText(host, "設定並啟用"), "不是第一次設定");
+  assert.ok(host.textContent.includes("自動啟用"));
+  assert.equal(inputs(host).filter((i) => i.type === "password").length, 0, "不需要輸入密碼");
+  assert.ok(byText(host, "重試"));
+  assert.ok(enabled >= 1, "畫面會主動呼叫 enableCloud");
+  assert.equal(svc.calls.unlock.length, 0);
+}));
+
+test("已登入、舊版密碼帳號：顯示「舊版雲端存檔密碼」，輸入後呼叫 unlock（不建立新金鑰）", withGlobals(async () => {
+  const svc = fakeViewService({ signedIn: true, userId: "u1", profile: { displayName: "Pilot" }, needsPassword: true, enabling: false, enableCloud: async () => false });
+  const { host } = mountView(svc);
+  await new Promise((r) => setImmediate(r));
+  assert.ok(host.textContent.includes("舊版"));
   const [pw] = inputs(host).filter((i) => i.type === "password");
   pw.value = "correct-horse";
   host.find((el) => el.tagName === "FORM").dispatch("submit");
@@ -232,30 +289,10 @@ test("已登入、金鑰已設定：顯示「解鎖」，輸入密碼後呼叫 u
   assert.deepEqual(svc.calls.unlock, [{ password: "correct-horse", options: undefined }]);
 }));
 
-test("已登入、金鑰還沒設定（在帳號中心新註冊）：顯示「第一次設定」，兩次密碼不同不會送出，相同才建立金鑰", withGlobals(async () => {
-  const svc = fakeViewService({ signedIn: true, userId: "u2", profile: { displayName: "New" }, keysRegistered: async () => false });
+test("已登入、金鑰已啟用：顯示「雲端存檔已啟用」，不再出現任何密碼欄位", withGlobals(async () => {
+  const svc = fakeViewService({ signedIn: true, unlocked: true, userId: "u1", profile: { displayName: "Pilot" }, needsPassword: false, enabling: false });
   const { host } = mountView(svc);
   await new Promise((r) => setImmediate(r));
-  assert.ok(byText(host, "設定並啟用雲端存檔"));
-  const [a, b] = inputs(host).filter((i) => i.type === "password");
-  const form = () => host.find((el) => el.tagName === "FORM");
-  a.value = "short"; b.value = "short";
-  form().dispatch("submit");
-  a.value = "long-enough-1"; b.value = "different-1";
-  form().dispatch("submit");
-  await new Promise((r) => setImmediate(r));
-  assert.equal(svc.calls.unlock.length, 0, "太短、或兩次不一致都不會送出");
-  a.value = "long-enough-1"; b.value = "long-enough-1";
-  form().dispatch("submit");
-  await new Promise((r) => setImmediate(r));
-  assert.deepEqual(svc.calls.unlock, [{ password: "long-enough-1", options: { createIfMissing: true } }]);
-}));
-
-test("查不到金鑰狀態（離線）：不會卡在「確認中」，先顯示一般解鎖畫面", withGlobals(async () => {
-  const svc = fakeViewService({ signedIn: true, userId: "u1", profile: { displayName: "Pilot" }, keysRegistered: async () => { throw new ApiError("net", { code: "NETWORK" }); } });
-  const { host } = mountView(svc);
-  await new Promise((r) => setImmediate(r));
-  await new Promise((r) => setImmediate(r));
-  assert.ok(byText(host, "解鎖"));
-  assert.ok(!host.textContent.includes("正在確認"));
+  assert.ok(host.textContent.includes("雲端存檔已啟用"));
+  assert.equal(inputs(host).filter((i) => i.type === "password").length, 0);
 }));

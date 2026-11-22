@@ -61,6 +61,8 @@ export const ENEMY_FX = Object.freeze({
   },
   flux: { label: "助焊劑", color: "#ffd27a", defaultDuration: 30, backlashMul: () => 2.5 },
   bloom: { label: "花域", color: "#ff9ad0", defaultDuration: 0.25, backlashMul: () => 1.1 },
+  /** 裂紋（琉璃盞）：層數越多，術式造成的傷害越高；加成由琉璃盞自己計算（見 techniques/liuli.js） */
+  crack: { label: "裂紋", color: "#bfefff", defaultDuration: 8, maxStacks: 5 },
   /** 迷失：看不見玩家的位置（AI 會追一個假位置，見 techniques.js 的 blindTarget） */
   blind: { label: "迷失", color: "#cfe8ff", defaultDuration: 0.3 },
 });

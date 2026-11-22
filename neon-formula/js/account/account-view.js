@@ -2,7 +2,7 @@
  * 雲端帳號畫面：只負責顯示與收集輸入，所有邏輯交給 AccountService。
  *
  * 設計重點（以「第一次看到這個頁面的玩家」為準）：
- * - 先講清楚「這是選用功能」與「忘記密碼的後果」，再給表單
+ * - 先講清楚「這是選用功能」；登入後雲端存檔會自動啟用，不需要另外設定加密密碼
  * - 登入／建立帳號用分頁切換；欄位即時提示，送出前先在本機檢查，不會白跑一趟伺服器
  * - 錯誤訊息翻成白話（密碼錯、帳號已存在、太多次嘗試、伺服器喚醒中…）
  * - 覆蓋本機存檔前，先把「雲端」與「本機」的進度並排給玩家比對
@@ -12,8 +12,6 @@
 import { h } from "../core/dom-utils.js";
 import { accountPageUrl } from "./config.js";
 import { choiceDialog, confirmDialog } from "../ui/feedback.js";
-
-const MIN_PASSWORD = 8;
 
 /**
  * 「去帳號中心登入」的標記：離開遊戲前寫進 sessionStorage，回來時用來顯示「已登入」或「沒有完成登入」的提示。
@@ -62,7 +60,7 @@ export function friendlyError(error, action = "other") {
 /** 同步狀態 → 顯示文字與徽章樣式 */
 export const SYNC_LABELS = Object.freeze({
   off: ["未登入", "warn"],
-  locked: ["需要解鎖", "warn"],
+  locked: ["雲端存檔啟用中…", "busy"],
   idle: ["待命", "ok"],
   syncing: ["同步中…", "busy"],
   synced: ["已同步", "ok"],
@@ -84,9 +82,6 @@ export class AccountView {
   #service;
   #bridge;
   #abort = new AbortController();
-  #keysRegistered = null; // 這個帳號是否已設定過加密金鑰：null = 還不知道
-  #keysChecking = false;
-  #keysUid = null;
   #busy = false;
   #notice = { text: "", error: false };
   #statusEl = null;
@@ -128,8 +123,6 @@ export class AccountView {
   #start() {
     this.#service.addEventListener("change", (e) => {
       if (!this.#container.isConnected) return this.destroy();
-      const uid = this.#service.userId ?? null;
-      if (uid !== this.#keysUid) { this.#keysUid = uid; this.#keysRegistered = null; }
       if (e.detail?.notice) this.#notice = { text: e.detail.notice, error: true };
       this.render();
       for (const fn of this.#listeners) fn();
@@ -257,8 +250,8 @@ export class AccountView {
         h("p", {}, "不登入也能完整遊玩，進度會保存在這台裝置。登入後，可以在不同裝置之間接關。"),
         h("ul", { class: "ns-points" },
           h("li", {}, "🔒 存檔內容會先在這台裝置加密，再上傳。"),
-          h("li", {}, "📱 換手機或電腦時，登入後就能接關，兩台裝置各自玩的進度還會自動合併。"),
-          h("li", { class: "warn" }, "⚠️ 忘記雲端存檔的加密密碼就解不開存檔，請把它記好。"))),
+          h("li", {}, "⚡ 登入後自動啟用，不需要另外設定或記住加密密碼。"),
+          h("li", {}, "📱 換手機或電腦時，登入後就能接關，兩台裝置各自玩的進度還會自動合併。"))),
       h("div", { class: "ns-syncbox" },
         h("h3", {}, "登入請到帳號中心"),
         h("p", { class: "ns-syncmsg" }, "註冊、登入、忘記密碼都在共用的帳號中心處理。登入完成會自動回到遊戲，遊戲只讀取登入狀態，不會看到你的密碼。"),
@@ -278,9 +271,10 @@ export class AccountView {
   #renderSignedIn(panel) {
     const svc = this.#service;
     const name = svc.profile?.displayName || "玩家";
+    const badgeText = svc.unlocked ? "雲端存檔已啟用" : svc.needsPassword ? "需要舊版密碼" : "雲端存檔啟用中…";
     const badges = h("div", { class: "ns-badges" },
       h("span", { class: "ns-badge ok" }, "已登入"),
-      h("span", { class: "ns-badge " + (svc.unlocked ? "ok" : "warn") }, svc.unlocked ? "金鑰已解鎖" : "需要輸入密碼解鎖"));
+      h("span", { class: "ns-badge " + (svc.unlocked ? "ok" : svc.needsPassword ? "warn" : "busy") }, badgeText));
     const head = h("header", { class: "ns-me" },
       h("div", { class: "ns-avatar-dot", "aria-hidden": "true" }, [...name][0] ?? "?"),
       h("div", {}, h("h2", {}, name), badges));
@@ -290,14 +284,19 @@ export class AccountView {
     }, { busyText: "登出中…" }) }, "登出");
 
     if (!svc.unlocked) {
-      if (this.#keysRegistered === null) {
-        this.#checkKeys();
-        panel.append(head, h("p", { class: "ns-note" }, "正在確認雲端存檔的設定…"), h("div", { class: "ns-row" }, logout), this.#statusEl);
+      if (!svc.needsPassword) {
+        // 一般帳號：登入後自動建立／解開金鑰，通常幾秒內就會完成；失敗時（離線、伺服器睡著）會自動重試，也可以手動再試一次
+        if (!svc.enabling) svc.enableCloud();
+        const retry = h("button", { type: "button", class: "x-btn", onclick: () => this.#run(async () => {
+          const ok = await svc.enableCloud();
+          this.#setNotice(ok ? "雲端存檔已啟用。" : svc.needsPassword ? "" : "暫時無法啟用，稍後會自動重試。", !ok && !svc.needsPassword);
+        }, { busyText: "啟用中…" }) }, "重試");
+        panel.append(head, h("p", { class: "ns-note" }, "正在自動啟用雲端存檔，不需要輸入任何密碼…（免費主機閒置後可能要 30～60 秒才會醒來）"), h("div", { class: "ns-row" }, retry, logout), this.#statusEl);
         return;
       }
-      if (this.#keysRegistered === false) return this.#renderKeySetup(panel, head, logout);
-      const password = this.#field({ label: "雲端存檔加密密碼", type: "password", password: true, autocomplete: "current-password", maxLength: 256,
-        help: "每次開啟遊戲都要解鎖一次。密碼只在這台裝置的記憶體中使用，不會被送出或儲存。這是你設定雲端存檔時輸入的密碼（建議與帳號密碼相同）。" });
+      // 舊版帳號：以前用自訂密碼加密過存檔，自動金鑰解不開，只能輸入當時設定的密碼
+      const password = this.#field({ label: "舊版雲端存檔密碼", type: "password", password: true, autocomplete: "current-password", maxLength: 256,
+        help: "這個帳號以前設定過雲端存檔的加密密碼（舊版需要）。輸入一次後這台裝置就能同步；密碼只在記憶體中使用，不會送出或儲存。" });
       panel.append(head, h("form", { class: "ns-form", onsubmit: (e) => {
         e.preventDefault();
         if (!password.input.value) { password.fail("請輸入密碼。"); password.input.focus(); return; }
@@ -340,54 +339,6 @@ export class AccountView {
       h("p", { class: "ns-meta" }, `這台裝置：${summarizeSave(this.#bridge.getSave())}`, this.#lastSync ? h("br") : null, this.#lastSync?.text ?? null),
       this.#statusEl,
       h("div", { class: "ns-row ns-foot" }, logout, h("small", { class: "ns-note" }, "登出不會刪除這台裝置上的本機存檔。")));
-  }
-
-  /** 查這個帳號有沒有設定過加密金鑰（決定顯示「解鎖」還是「第一次設定」） */
-  #checkKeys() {
-    if (this.#keysChecking) return;
-    this.#keysChecking = true;
-    const uid = this.#service.userId;
-    this.#service.keysRegistered()
-      .then((registered) => { if (this.#service.userId === uid) this.#keysRegistered = registered; })
-      .catch((error) => {
-        // 查不到（離線、伺服器睡著）：先顯示一般的解鎖畫面，避免卡在「確認中」；若其實還沒設定，解鎖時會得到明確的錯誤
-        if (this.#service.userId === uid) this.#keysRegistered = true;
-        this.#setNotice(error?.message || "暫時無法確認雲端存檔設定。", true);
-      })
-      .finally(() => { this.#keysChecking = false; if (this.#container.isConnected) this.render(); });
-  }
-
-  /** 在帳號中心註冊的新帳號：第一次使用雲端存檔，設定加密密碼（要輸入兩次，打錯就等於把存檔鎖死，所以不能省） */
-  #renderKeySetup(panel, head, logout) {
-    const svc = this.#service;
-    const password = this.#field({ label: "雲端存檔加密密碼", type: "password", password: true, autocomplete: "new-password", maxLength: 256, minLength: MIN_PASSWORD,
-      help: `至少 ${MIN_PASSWORD} 個字元。存檔會先用它在這台裝置加密才上傳。` });
-    const confirm = this.#field({ label: "再輸入一次", type: "password", password: true, autocomplete: "new-password", maxLength: 256, minLength: MIN_PASSWORD });
-    password.input.addEventListener("input", () => {
-      const left = MIN_PASSWORD - password.input.value.length;
-      password.fail("");
-      if (left > 0) password.setHelp(`還差 ${left} 個字元。`);
-      else password.setHelp("✓ 長度足夠。", true);
-    });
-    confirm.input.addEventListener("input", () => confirm.fail(""));
-    const submit = h("button", { type: "submit", class: "x-btn pri" }, "設定並啟用雲端存檔");
-    panel.append(head,
-      h("header", { class: "ns-intro" },
-        h("h2", {}, "第一次使用雲端存檔"),
-        h("p", {}, "請設定一組加密密碼。建議和帳號密碼相同，比較不會忘。"),
-        h("ul", { class: "ns-points" }, h("li", { class: "warn" }, "⚠️ 忘記這組密碼就無法解開雲端存檔，任何人（包括我們）都救不回來。"))),
-      h("form", { class: "ns-form", novalidate: true, onsubmit: (e) => {
-        e.preventDefault();
-        password.fail(""); confirm.fail("");
-        if (password.input.value.length < MIN_PASSWORD) { password.fail(`密碼至少要 ${MIN_PASSWORD} 個字元。`); password.input.focus(); return; }
-        if (password.input.value !== confirm.input.value) { confirm.fail("兩次輸入的密碼不一樣。"); confirm.input.focus(); return; }
-        this.#run(async () => {
-          await svc.unlock(password.input.value, { createIfMissing: true });
-          this.#keysRegistered = true;
-          this.#setNotice("加密密碼設定完成，雲端存檔已啟用。");
-        }, { busyText: "正在產生加密金鑰…" });
-      } }, password.wrap, confirm.wrap, h("div", { class: "ns-row" }, submit, logout)),
-      this.#statusEl);
   }
 
   /* ---------- 已登入：自動同步面板 ---------- */

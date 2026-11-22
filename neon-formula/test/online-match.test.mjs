@@ -279,3 +279,57 @@ test("對手斷線的狀態會顯示在幽靈玩家上；延遲事件更新 late
   assert.deepEqual(seen, [63]);
   leave();
 });
+
+test("競爭模式：還停在上一場結算畫面時收到新一場的 started → 直接進入新一場（房主不會一個人打）", async () => {
+  const { client } = await enter("arena");
+  client.push("end", { type: "end", result: { mode: "arena", winnerId: "p2", scores: [] } });
+  assert.equal(onlineMatch.state.status, "ended");
+  assert.equal(fsm.state, "over");
+  client.push("started", { type: "started", mode: "arena", spawns: { me: { x: 0.2, y: 0.2 }, p2: { x: 0.8, y: 0.8 } }, endsAt: Date.now() + 100000, playerCount: 2, bossPool: 1000, seed: 9 });
+  assert.equal(onlineMatch.state.status, "playing", "進入新一場");
+  assert.equal(fsm.state, "play");
+  assert.equal(onlineState.active && onlineState.pvp, true);
+  leave();
+});
+
+test("競爭模式：對戰中收到重連用的 started（resumed）→ 不會重開這一場", async () => {
+  const { client } = await enter("arena");
+  const x = G.pl.x, y = G.pl.y;
+  G.pl.x += 100;
+  client.push("started", { type: "started", resumed: true, mode: "arena", spawns: { me: { x: 0.2, y: 0.2 } }, endsAt: Date.now() + 1000, playerCount: 2, bossPool: 1000, seed: 7 });
+  assert.equal(G.pl.x, x + 100, "位置沒有被重設");
+  assert.equal(fsm.state, "play");
+  G.pl.x = x; G.pl.y = y;
+  leave();
+});
+
+test("競爭模式：本機回血（吸血、補血、自然回復）不會讓血量高過伺服器；伺服器說 40% 就是 40%", async () => {
+  const { client } = await enter("arena");
+  client.push("combat", { type: "combat", bossHp: 1000, mobs: [], players: [{ id: "me", name: "我", hp: 40, alive: true }, { id: "p2", name: "乙", hp: 100, alive: true, x: 0.8, y: 0.8 }] });
+  G.pl.hp = G.pl.mhp; // 模擬吃到補血道具
+  run(5);
+  assert.ok(Math.abs(G.pl.hp - G.pl.mhp * 0.4) < 0.01, `血量被拉回伺服器的 40%（${G.pl.hp}/${G.pl.mhp}）`);
+  leave();
+});
+
+test("競爭模式：開局時對手幽靈就在伺服器給的出生點，不是停在大廳的舊位置", async () => {
+  await enter("arena");
+  const g = onlineMatch.ghosts.get("p2");
+  assert.ok(g, "有對手幽靈");
+  assert.ok(Math.hypot(g.x - 0.8 * MW, g.y - 0.8 * MW) < 8 * T, `幽靈在 (0.8, 0.8) 附近（${g.x / MW}, ${g.y / MW}）`);
+  assert.equal(g.tx, g.x);
+  leave();
+});
+
+test("競爭模式：子彈打得到對手剛回報的位置（不被平滑後落後的畫面位置影響）", async () => {
+  const { client } = await enter("arena");
+  const g = onlineMatch.ghosts.get("p2");
+  g.x = g.y = 10; // 顯示位置落後很遠
+  g.tx = G.pl.x; g.ty = G.pl.y; // 最新回報的位置就在我身上
+  const bullet = { x: G.pl.x, y: G.pl.y, vx: 0, vy: 0, r: 4, life: 1, own: true, dmg: 25, pierce: false };
+  onlineMatch.bulletVsGhosts(bullet, 4);
+  assert.equal(bullet.life, 0, "命中");
+  run(20);
+  assert.ok(client.of("hit").some((m) => m[1] === "p2"), "回報 hit 給 p2");
+  leave();
+});
