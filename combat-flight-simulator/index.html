@@ -1,0 +1,565 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080e16">
+
+  <title>飛行模擬器 — Fuguangji</title>
+  <meta
+    name="description"
+    content="以第一人稱駕駛艙為核心的瀏覽器飛行模擬器。結合真實飛行物理、空中纏鬥與沉浸式視覺體驗。"
+  >
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080e16;
+      --surface: #101b28;
+      --surface-light: #172638;
+      --text: #e7f0f7;
+      --muted: #91a6b8;
+      --accent: #8bd8f5;
+      --accent-soft: rgba(139, 216, 245, .12);
+      --border: rgba(164, 205, 226, .15);
+      --max-width: 1100px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 75% 5%, #19334a 0%, transparent 38%),
+        linear-gradient(180deg, #080e16 0%, #0b1420 55%, #080e16 100%);
+      color: var(--text);
+      font-family:
+        -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "Noto Sans TC", sans-serif;
+      line-height: 1.8;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .wrap {
+      width: min(var(--max-width), calc(100% - 40px));
+      margin-inline: auto;
+    }
+
+    .topbar {
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      font-size: 15px;
+      font-weight: 750;
+      letter-spacing: .12em;
+    }
+
+    .brand span {
+      color: var(--accent);
+    }
+
+    .back-link {
+      color: var(--muted);
+      font-size: 13px;
+      transition: color .2s;
+    }
+
+    .back-link:hover {
+      color: var(--accent);
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      min-height: 540px;
+      display: flex;
+      align-items: center;
+      padding: 100px 0 90px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      width: 560px;
+      height: 560px;
+      right: -150px;
+      top: -110px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(80, 174, 220, .17),
+        transparent 70%
+      );
+      pointer-events: none;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 760px;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 28px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    h1 {
+      margin: 22px 0 12px;
+      font-size: clamp(42px, 8vw, 76px);
+      line-height: 1.15;
+      letter-spacing: .04em;
+    }
+
+    .subtitle {
+      color: var(--accent);
+      font-size: clamp(15px, 2vw, 19px);
+      letter-spacing: .08em;
+    }
+
+    .hero-description {
+      max-width: 650px;
+      margin-top: 28px;
+      color: #b4c5d2;
+      font-size: 16px;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 30px;
+      padding: 6px 13px;
+      border: 1px solid rgba(139, 216, 245, .3);
+      border-radius: 30px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      letter-spacing: .08em;
+    }
+
+    .status::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    main {
+      padding-bottom: 90px;
+    }
+
+    section {
+      padding-top: 85px;
+    }
+
+    .section-label {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin: 10px 0 20px;
+      font-size: clamp(25px, 4vw, 36px);
+      line-height: 1.4;
+    }
+
+    .section-intro {
+      max-width: 720px;
+      color: var(--muted);
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 35px;
+    }
+
+    .feature {
+      padding: 25px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: linear-gradient(
+        145deg,
+        rgba(23, 38, 56, .85),
+        rgba(13, 23, 35, .85)
+      );
+    }
+
+    .feature-number {
+      color: var(--accent);
+      font-size: 12px;
+      letter-spacing: .15em;
+    }
+
+    .feature h3 {
+      margin: 12px 0 8px;
+      font-size: 19px;
+    }
+
+    .feature p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .cockpit {
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap: 35px;
+      align-items: center;
+      margin-top: 30px;
+    }
+
+    .cockpit-panel {
+      min-height: 260px;
+      padding: 26px;
+      border: 1px solid rgba(139, 216, 245, .22);
+      border-radius: 12px;
+      background:
+        linear-gradient(135deg, rgba(22, 48, 67, .8), transparent),
+        #0d1722;
+    }
+
+    .cockpit-panel .display {
+      min-height: 150px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(139, 216, 245, .2);
+      background:
+        linear-gradient(rgba(139, 216, 245, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(139, 216, 245, .035) 1px, transparent 1px),
+        #09131d;
+      background-size: 20px 20px;
+      color: var(--accent);
+      font-size: 13px;
+      letter-spacing: .15em;
+      text-align: center;
+    }
+
+    .cockpit-panel p {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .cockpit-copy p {
+      color: var(--muted);
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 30px;
+    }
+
+    .spec {
+      padding: 20px;
+      border-top: 1px solid var(--border);
+      background: rgba(16, 27, 40, .55);
+    }
+
+    .spec strong {
+      display: block;
+      color: var(--accent);
+      font-size: 25px;
+      font-weight: 700;
+    }
+
+    .spec span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .principle {
+      margin-top: 30px;
+      padding: 30px;
+      border-left: 2px solid var(--accent);
+      background: linear-gradient(
+        90deg,
+        rgba(139, 216, 245, .09),
+        transparent
+      );
+    }
+
+    .principle p {
+      margin: 0;
+      font-size: 17px;
+      color: #c5d5e0;
+    }
+
+    footer {
+      padding: 28px 0;
+      border-top: 1px solid var(--border);
+      color: #71889a;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    @media (max-width: 700px) {
+      .hero {
+        min-height: 470px;
+        padding: 75px 0;
+      }
+
+      .feature-grid,
+      .cockpit {
+        grid-template-columns: 1fr;
+      }
+
+      .spec-grid {
+        grid-template-columns: 1fr;
+      }
+
+      section {
+        padding-top: 65px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="topbar wrap">
+    <a class="brand" href="../">FUGUANGJI<span>.</span></a>
+    <a class="back-link" href="../">← 返回作品集</a>
+  </header>
+
+  <main>
+
+    <section class="hero">
+      <div class="hero-content wrap">
+        <div class="eyebrow">PROJECT / FLIGHT SIMULATION</div>
+
+        <h1>飛行模擬器</h1>
+
+        <div class="subtitle">
+          12/30預計上市
+        </div>
+
+        <p class="hero-description">
+          從駕駛艙內望向天空，感受速度、高度與方向的變化。
+          這是一項以真實飛行物理為基礎，
+          結合空中纏鬥、駕駛艙系統與沉浸式視覺效果的飛行模擬計畫。
+        </p>
+
+        <div class="status">緩慢開發中</div>
+      </div>
+    </section>
+
+    <div class="wrap">
+
+      <section>
+        <div class="section-label">01 / THE EXPERIENCE</div>
+        <h2>不只是看見飛機，而是坐進駕駛艙。</h2>
+
+        <p class="section-intro">
+          本專案以戰鬥機飛行與空中纏鬥為主要體驗。
+          玩家將始終置身於第一人稱駕駛艙，
+          透過儀表、顯示器與座艙外的環境資訊掌握飛行狀態。
+          不提供自由切換至第三人稱的視角，
+          讓駕駛艙本身成為玩家理解世界的主要介面。
+        </p>
+
+        <div class="feature-grid">
+
+          <article class="feature">
+            <div class="feature-number">01 / FLIGHT</div>
+            <h3>飛行物理</h3>
+            <p>
+              飛行不能只依靠預設動畫。
+              速度、高度、姿態與飛機運動之間，
+              必須具有合理且一致的物理關係。
+            </p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-number">02 / DOGFIGHT</div>
+            <h3>空中纏鬥</h3>
+            <p>
+              以戰鬥機之間的空中對抗為核心，
+              讓飛行操作、戰場資訊與即時反應
+              共同構成遊戲體驗。
+            </p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-number">03 / COCKPIT</div>
+            <h3>第一人稱駕駛艙</h3>
+            <p>
+              固定駕駛艙視角，不透過第三人稱鏡頭
+              取代駕駛體驗。儀表與顯示器是重要的
+              資訊來源。
+            </p>
+          </article>
+
+          <article class="feature">
+            <div class="feature-number">04 / VISUAL</div>
+            <h3>沉浸式視覺</h3>
+            <p>
+              重視天空、雲層、光照、環境與飛行速度
+              所帶來的視覺感受，同時維持流暢的畫面表現。
+            </p>
+          </article>
+
+        </div>
+      </section>
+
+      <section>
+        <div class="section-label">02 / COCKPIT SYSTEM</div>
+        <h2>駕駛艙就是你的世界。</h2>
+
+        <div class="cockpit">
+
+          <div class="cockpit-panel">
+            <div class="display">
+              MULTI-FUNCTION DISPLAY<br>
+              COCKPIT SYSTEM
+            </div>
+            <p>
+              MFD / 多功能顯示器概念示意
+            </p>
+          </div>
+
+          <div class="cockpit-copy">
+            <h3>讓資訊留在駕駛艙內</h3>
+            <p>
+              駕駛艙不只是畫面裝飾，而是整個操作體驗的核心。
+              預計將飛彈莢艙攝影機的影像整合至
+              MFD（多功能顯示器），使玩家能在不離開
+              第一人稱駕駛艙的情況下取得額外視野資訊。
+            </p>
+            <p>
+              從儀表到顯示器，每項資訊都應該有其用途，
+              而不是單純堆疊裝飾性介面。
+            </p>
+          </div>
+
+        </div>
+      </section>
+
+      <section>
+        <div class="section-label">03 / ENGINEERING GOALS</div>
+        <h2>讓模擬與畫面各自發揮。</h2>
+
+        <p class="section-intro">
+          專案採用物理模擬與畫面渲染分離的設計方向。
+          模擬系統維持穩定更新，渲染系統則依照顯示設備
+          的更新速度呈現畫面，透過時間插值減少視覺上的
+          頓挫感。
+        </p>
+
+        <div class="spec-grid">
+
+          <div class="spec">
+            <strong>30 FPS</strong>
+            <span>目標物理模擬頻率</span>
+          </div>
+
+          <div class="spec">
+            <strong>60+ FPS</strong>
+            <span>目標畫面渲染頻率</span>
+          </div>
+
+          <div class="spec">
+            <strong>Web</strong>
+            <span>主要運行平台</span>
+          </div>
+
+        </div>
+
+        <div class="principle">
+          <p>
+            物理不必為了畫面而失去一致性，
+            畫面也不必被模擬更新頻率限制。
+            兩者分工，才能同時追求可信的飛行表現與流暢的視覺體驗。
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <div class="section-label">04 / ACCESSIBILITY</div>
+        <h2>在瀏覽器中起飛。</h2>
+
+        <p class="section-intro">
+          本專案以瀏覽器作為主要運行環境，
+          目標是在現代處理器搭配整合式顯示晶片的設備上，
+          也能提供可遊玩的飛行體驗。
+          不將高階獨立顯示卡視為基本門檻，
+          而是從模擬架構與渲染效率著手，
+          讓更多設備有機會進入駕駛艙。
+        </p>
+      </section>
+
+      <section>
+        <div class="section-label">05 / DEVELOPMENT</div>
+        <h2>仍在建構的天空。</h2>
+
+        <p class="section-intro">
+          飛行模擬器目前仍處於開發階段。
+          從飛行物理、駕駛艙介面到空戰場景，
+          每個系統都需要逐步建立與整合。
+          這不是單純追求畫面華麗的飛行展示，
+          而是一項希望兼顧物理可信度、操作沉浸感
+          與即時視覺表現的長期專案。
+        </p>
+      </section>
+
+    </div>
+  </main>
+
+  <footer>
+    © Fuguangji — Flight Simulation Project
+  </footer>
+
+</body>
+</html>

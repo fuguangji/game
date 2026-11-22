@@ -123,7 +123,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-
   display: flex; align-items: center; gap: 12px;
   color: var(--blue); font: 11px ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; letter-spacing: .2em; text-transform: uppercase;
 }
-.eyebrow::before { content: ""; width: 10cr; height: 1px; background: var(--ice); }
+.eyebrow::before { content: ""; width: 10ch; height: 1px; background: var(--ice); }
 .hero h1 {
   max-width: 760px; margin: 25px 0 22px;
   font-size: clamp(2.8rem, 7.5vw, 6.3rem); font-weight: 600;
@@ -312,7 +312,6 @@ footer { margin-top: 50px; border-top: 1px solid var(--line); }
     <nav class="nav-links" id="navLinks" aria-label="主要導覽">
       <a href="#featured">代表作品</a>
       <a href="#projects">所有專案</a>
-      <a href="#workshop">技術實驗</a>
       <a href="./terms.html">使用條款</a>
       <a href="./privacy.html">隱私政策</a>
       <a href="../index.html">回到主頁</a>
@@ -384,7 +383,7 @@ footer { margin-top: 50px; border-top: 1px solid var(--line); }
         <div class="card-bottom"><span class="card-type">尚未決定</span><span class="card-arrow" aria-hidden="true">↗</span></div>
       </a>
 
-      <a class="project-card" href="account/" data-status="dev">
+      <a class="project-card" href="account/" data-status="live">
         <img class="card-thumbnail" src="assets/project-thumbnail-novacircuit.svg" alt="雲端帳號與電路網路">
         <div class="card-top"><span class="card-index">超新星電路</span><span class="status status-live">已發布</span></div>
         <h3>NovaCircuit</h3>
@@ -392,12 +391,12 @@ footer { margin-top: 50px; border-top: 1px solid var(--line); }
         <div class="card-bottom"><span class="card-type">0.001秒-如果你網速夠</span><span class="card-arrow" aria-hidden="true">↗</span></div>
       </a>
 
-      <a class="project-card is-planned" href="#projects" data-status="plan" data-planned="true" aria-label="飛行模擬器，規劃中，尚無獨立頁面">
+      <a class="project-card" href="combat-flight-simulator/" data-status="dev">
         <img class="card-thumbnail" src="assets/project-thumbnail-flight.svg" alt="飛機掠過雲層與遠方地平線">
-        <div class="card-top"><span class="card-index">PROJECT / 04</span><span class="status status-dev">緩慢開發中</span></div>
+        <div class="card-top"><span class="card-index">COMBAT-FLIGHT-SIMULATOR</span><span class="status status-dev">緩慢開發中</span></div>
         <h3>飛行模擬器</h3>
         <p>開發中的飛行體驗，將探索操控、環境與視覺表現的整合方式。希望能在青空下戰鬥</p>
-        <div class="card-bottom"><span class="card-type">可能現在的話5秒吧?</span><span class="card-arrow" aria-hidden="true">—</span></div>
+        <div class="card-bottom"><span class="card-type">可能現在的話5秒吧?</span><span class="card-arrow" aria-hidden="true">↗</span></div>
       </a>
 
       <a class="project-card is-planned" href="#projects" data-status="plan" data-planned="true" aria-label="裸眼 3D，規劃中，尚無獨立頁面">
