@@ -1,332 +1,404 @@
-# NovaCircuit 共用帳號中心｜開發者使用手冊
+# 共用帳號中心｜開發者整合手冊
 
-> 文件範圍：`/game/account/`  
-> 讀者：需要整合、維護或測試共用帳號中心的遊戲開發者  
-> 文件性質：安全導向的整合指南；不包含伺服器機密、私密金鑰、內部安全實作或可用來繞過保護的細節。
+> 目標：讓遊戲開發者能直接知道「要連到哪裡」、「怎麼讀登入狀態」及「怎麼使用目前支援的雲端資料功能」。  
+> 適用入口：`/game/account/`  
+> 正式網址：<https://fuguangji.github.io/game/account/>
 
----
-
-## 1. 帳號中心是什麼？
-
-NovaCircuit 共用帳號中心提供遊戲網站共用的帳號入口。玩家可以在同一個帳號中心建立帳號、登入、重設密碼及登出，並在支援此系統的同網站遊戲中沿用登入狀態。
-
-正式入口：
-
-- 帳號中心：<https://fuguangji.github.io/game/account/>
-- 遊戲入口：<https://fuguangji.github.io/game/>
-
-帳號中心的目標是統一「玩家是誰」這件事，而不是要求每款遊戲都重新製作一套登入畫面。遊戲仍應能清楚區分訪客遊玩與登入後的雲端功能。
-
-### 1.1 玩家可使用的功能
-
-| 功能 | 說明 |
-|---|---|
-| 建立帳號 | 使用電子郵件、密碼及顯示名稱建立帳號 |
-| 登入 | 使用既有電子郵件與密碼登入 |
-| 忘記密碼 | 對輸入的電子郵件發起密碼重設流程 |
-| 返回遊戲 | 完成登入後回到原先發起登入的遊戲頁面 |
-| 共用登出 | 結束目前瀏覽器來源下的共用登入狀態 |
-
-目前帳號表單的顯示名稱上限為 24 個字元，密碼欄位至少 8 個字元。實際限制以目前線上版本與身分服務的回應為準，不應只依賴前端欄位驗證。
+本文件以可直接使用的程式碼為主。它只公開遊戲整合所需的介面，不包含伺服器秘密、私密金鑰或內部安全實作。
 
 ---
 
-## 2. 系統使用範圍與重要觀念
+## 1. 帳號頁面應該導向哪裡？
 
-### 2.1 共用登入的範圍
+所有遊戲的登入／註冊入口都應導向同一個帳號中心：
 
-共用登入狀態以網站來源（origin）及瀏覽器的持久登入狀態為基礎。因此：
+```text
+https://fuguangji.github.io/game/account/
+```
 
-- 同一個瀏覽器設定檔中，位於同一網站來源的支援頁面可以沿用登入狀態。
-- 不同瀏覽器、不同瀏覽器設定檔或不同裝置，不應假設會自動共用登入狀態。
-- 清除網站資料、使用無痕視窗或瀏覽器的隱私設定，可能使玩家需要重新登入。
-- 登出是共用狀態的變更，不應把它當成只關閉目前遊戲畫面。
+不要為每款遊戲另外製作一套登入頁，也不要導向網站根目錄的 `/account/`（GitHub Pages 專案站台有 `/game/` 路徑）。
 
-**不要把「同一個網站」誤認為「所有網域都共用登入」。** 若遊戲改用不同網域或不同來源，必須重新評估登入整合方式。
+### 1.1 最簡單的連結
 
-### 2.2 登入不等於雲端存檔已可用
+若只需要前往帳號中心：
 
-帳號登入代表玩家已完成身分登入；個別遊戲的雲端存檔、線上功能或其他服務仍可能需要額外的遊戲端設定或驗證。
+```html
+<a href="https://fuguangji.github.io/game/account/">
+  前往帳號中心
+</a>
+```
 
-遊戲應分別呈現：
+### 1.2 登入後返回原遊戲（建議）
 
-1. 訪客／未登入。
-2. 已登入。
-3. 已登入，但雲端功能尚未完成設定。
-4. 雲端功能可用。
-5. 服務暫時無法連線。
+遊戲應將目前頁面網址作為 `returnTo`，讓玩家登入後回到原頁面。
 
-不要把「已登入」直接顯示成「所有雲端功能正常」。
-
----
-
-## 3. 專案檔案導覽
-
-以下只列出整合者需要認識的入口與責任，不代表可以任意修改所有檔案。
-
-| 路徑 | 用途 | 修改原則 |
-|---|---|---|
-| `account/index.html` | 帳號中心頁面、表單與使用者操作 | UI 或文案調整時才修改 |
-| `account/shared-auth.js` | 網站共用的登入狀態介面 | 核心共用模組；非必要不修改 |
-| `account/auth-bootstrap.js` | 提供遊戲頁面可選用的登入狀態啟動入口 | 依下方整合契約使用 |
-| `account/firebase-config.js` | 前端身分服務的公開應用程式設定 | 只由專案管理者依正式設定維護 |
-| `account/DEVELOPER-GUIDE.md` | 本文件 | 功能或整合契約改變時同步更新 |
-
-其他遊戲模組及伺服器專案可能使用帳號服務，但不屬於帳號中心頁面的直接修改範圍。若需求涉及雲端存檔、線上聯機或個人資料，應先確認對應遊戲模組的既有整合方式，不要直接複製另一套登入流程。
-
----
-
-## 4. 玩家操作流程
-
-### 4.1 建立帳號
-
-1. 開啟帳號中心。
-2. 選擇「建立帳號」。
-3. 輸入顯示名稱、電子郵件及密碼。
-4. 送出表單並等待結果。
-5. 成功後確認頁面顯示登入狀態。
-6. 使用「返回原本的遊戲」繼續操作。
-
-顯示名稱應使用一般文字，不應放入 HTML、控制字元或特殊格式字串。遊戲顯示使用者提供的文字時，也必須以安全的文字輸出方式呈現，不要把它當成 HTML 插入頁面。
-
-### 4.2 登入
-
-1. 選擇「登入」。
-2. 輸入註冊時使用的電子郵件與密碼。
-3. 等待登入結果。
-4. 成功後確認帳號資訊已顯示。
-5. 按「返回原本的遊戲」。
-
-### 4.3 忘記密碼
-
-1. 先在電子郵件欄位輸入註冊時使用的信箱。
-2. 按「忘記密碼」。
-3. 依照電子郵件中的官方流程處理。
-
-為避免不必要的帳號資訊洩漏，介面不應自行推斷或公開某個電子郵件是否一定存在。若玩家沒有收到郵件，請先檢查垃圾郵件匣、信箱拼字及稍後重試。
-
-### 4.4 登出
-
-按下「登出所有共用帳號頁面」後，應將玩家視為已登出。各遊戲必須監聽登入狀態變化，並即時撤銷只對登入玩家開放的畫面狀態。
-
----
-
-## 5. 遊戲整合指南
-
-### 5.1 整合原則
-
-遊戲整合帳號中心時，應遵守以下原則：
-
-- 使用網站既有的共用登入模組，不自行初始化第二套互不相容的登入狀態。
-- 不在遊戲程式中另做一份電子郵件／密碼登入流程。
-- 遊戲只取得顯示登入狀態所需的基本使用者識別資料。
-- 不把登入憑證、存取權杖或私密資料放進全域變數、網址、遊戲存檔或除錯訊息。
-- 玩家未登入時，單機遊戲仍應依產品設計正常運作；需要身分的功能則明確提示登入。
-- 不可只靠前端的登入畫面或使用者識別欄位判斷伺服器端授權。
-
-### 5.2 可選的登入狀態啟動入口
-
-網站提供 `account/auth-bootstrap.js` 作為遊戲頁面的狀態啟動入口。頁面載入該模組後，可透過以下介面讀取狀態：
-
-- `window.SITE_AUTH`：狀態物件。
-- `window.SITE_AUTH.ready`：是否已完成初始狀態判定。
-- `window.SITE_AUTH.user`：使用者基本識別資料；未登入時為 `null`。
-- `window.SITE_AUTH.error`：初始化錯誤摘要；沒有錯誤時為 `null`。
-- `window.SITE_AUTH.readyPromise`：等待初始狀態的 Promise。
-- `site:auth-state`：登入狀態更新時派發的自訂事件。
-
-使用者識別資料只適合用來更新 UI，例如顯示登入／訪客狀態或顯示名稱。**它不是授權證明，也不是可供其他服務信任的身分憑證。**
-
-建議整合方式：
-
-1. 在頁面模組載入階段引入共用啟動入口。
-2. 等待初始狀態完成後再更新登入 UI。
-3. 同時監聽 `site:auth-state`，處理後續登入及登出。
-4. 收到登出狀態時，立即清除畫面中的登入專屬狀態。
-5. 頁面卸載或不再需要監聽時，移除事件監聽器。
-
-概念範例（僅示範 UI 狀態處理，不包含任何憑證操作）：
+在 NEON-FORMULA 中，請直接使用已存在的網址工具：
 
 ```js
-function renderAccount(user) {
-  const signedIn = Boolean(user);
-  // 依 signedIn 更新登入／訪客介面。
-  // user 只用於顯示基本識別資訊。
+import { accountPageUrl } from "./account/config.js";
+
+const url = accountPageUrl({
+  returnTo: window.location.href,
+});
+
+window.location.assign(url);
+```
+
+`accountPageUrl()` 會處理正式帳號中心網址及返回網址。返回位置只接受同一網站來源，避免登入完成後被導向不相關的外部網站。
+
+若是其他遊戲，沒有使用 NEON-FORMULA 的模組，可以使用明確的正式網址：
+
+```js
+const accountUrl = new URL(
+  "https://fuguangji.github.io/game/account/"
+);
+
+accountUrl.searchParams.set("returnTo", window.location.href);
+
+window.location.assign(accountUrl.href);
+```
+
+注意：不要把密碼、登入權杖或其他敏感資料放進網址參數。
+
+---
+
+## 2. 如何讀取玩家是否已登入？
+
+有兩種使用情境，請選擇符合專案的方式。
+
+### 方法 A：一般遊戲只需要知道登入狀態
+
+載入共用狀態入口：
+
+```html
+<script type="module" src="../account/auth-bootstrap.js"></script>
+```
+
+上面的相對路徑適用於頁面位於 `/game/<遊戲資料夾>/` 的情況；若資料夾層級不同，請調整相對路徑，或使用：
+
+```js
+import "/game/account/auth-bootstrap.js";
+```
+
+載入後可讀取 `window.SITE_AUTH`：
+
+| 欄位 | 意義 |
+|---|---|
+| `SITE_AUTH.ready` | 是否已完成第一次登入狀態判定 |
+| `SITE_AUTH.user` | 使用者基本資料；未登入為 `null` |
+| `SITE_AUTH.user.uid` | 使用者識別碼 |
+| `SITE_AUTH.user.email` | 電子郵件，可能為 `null` |
+| `SITE_AUTH.user.displayName` | 顯示名稱，可能為 `null` |
+| `SITE_AUTH.error` | 初始化錯誤；正常時為 `null` |
+| `SITE_AUTH.readyPromise` | 等待初始狀態完成 |
+
+範例：等待初始狀態，再顯示玩家資訊：
+
+```js
+import "/game/account/auth-bootstrap.js";
+
+const auth = window.SITE_AUTH;
+
+const initialState = await auth.readyPromise;
+
+if (initialState.user) {
+  console.log("已登入", initialState.user.displayName);
+} else {
+  console.log("目前是訪客");
 }
+```
 
-const authState = window.SITE_AUTH;
+### 2.1 監聽登入與登出
 
-if (authState?.ready) {
-  renderAccount(authState.user);
-} else if (authState?.readyPromise) {
-  authState.readyPromise.then((state) => {
-    renderAccount(state.user);
-  });
-}
+玩家可能在另一個分頁登入或登出，因此不要只在頁面載入時讀取一次。
 
+使用 `site:auth-state` 事件：
+
+```js
 window.addEventListener("site:auth-state", (event) => {
-  renderAccount(event.detail?.user ?? null);
+  const user = event.detail.user;
+
+  if (user) {
+    console.log("玩家已登入：", user.displayName);
+  } else {
+    console.log("玩家已登出");
+  }
 });
 ```
 
-若採用此方式，請避免重複註冊事件監聽器。範例中的 UI 更新函式也應保持簡單，不要在裡面執行存檔覆蓋、權限判斷或敏感操作。
+事件資料中的 `user` 為使用者基本識別資料，登出時為 `null`。
 
-### 5.3 導向帳號中心
+### 2.2 重要：先等待 ready
 
-從遊戲導向帳號中心時，應保留返回遊戲的需求，並使用同網站內的有效遊戲網址作為返回目標。
+不要在 `SITE_AUTH.ready === false` 時就把玩家判定成訪客。此時 Firebase 可能還在還原瀏覽器原有的登入狀態。
 
-帳號中心會檢查 `returnTo`，不接受任意外部網站作為返回位置；無效或不符合條件時會回到預設遊戲入口。
+正確判斷方式：
 
-整合者應遵守：
+```js
+if (!window.SITE_AUTH.ready) {
+  // 顯示「正在確認登入狀態」
+} else if (window.SITE_AUTH.user) {
+  // 已登入
+} else {
+  // 未登入
+}
+```
 
-- 使用正式網站來源下的遊戲路徑。
-- 不要自行建立可跳轉到任意外部網站的登入中介頁。
-- 不要把密碼、權杖或其他敏感資料放進 `returnTo`。
-- 不要以 URL 參數傳遞使用者身分作為登入依據。
-- 若新增遊戲路徑，請實際測試「遊戲 → 帳號中心 → 返回遊戲」完整流程。
+---
 
-### 5.4 登入與遊戲功能的責任分界
+## 3. NEON-FORMULA：如何讀取完整帳號服務狀態？
 
-| 情境 | 遊戲應有的處理 |
+NEON-FORMULA 已經有整合好的 `accountService`。如果你是在維護這款遊戲，**優先使用它，不要再自行建立第二套登入監聽器。**
+
+匯入方式：
+
+```js
+import { accountService } from "./account/index.js";
+```
+
+先還原登入狀態：
+
+```js
+await accountService.restore();
+```
+
+常用狀態：
+
+| 指令 | 回傳內容 |
 |---|---|
-| 尚未登入 | 顯示訪客狀態；需要帳號的功能提供登入入口 |
-| 登入中 | 顯示處理狀態，避免重複送出 |
-| 登入成功 | 更新 UI，再由遊戲服務確認需要的功能是否可用 |
-| 使用者登出 | 清除登入專屬狀態，停止依賴登入身分的工作 |
-| 服務暫時不可用 | 顯示可理解的錯誤，不要假裝成功 |
-| 帳號狀態尚未初始化 | 顯示載入中，不要提前判定為訪客 |
+| `accountService.signedIn` | 是否已登入（布林值） |
+| `accountService.authReady` | 初始登入狀態是否已確認 |
+| `accountService.displayName` | 玩家顯示名稱 |
+| `accountService.userId` | 目前帳號識別碼；未登入時為 `null` |
+| `accountService.profile` | 已載入的帳號個人資料 |
+| `accountService.unlocked` | 雲端存檔金鑰是否已可用 |
+| `accountService.needsPassword` | 是否需要舊版密碼才能解鎖 |
+
+範例：
+
+```js
+import { accountService } from "./account/index.js";
+
+await accountService.restore();
+
+if (accountService.signedIn) {
+  console.log("玩家：", accountService.displayName);
+} else {
+  console.log("訪客模式");
+}
+```
+
+### 3.1 監聽帳號服務變化
+
+NEON-FORMULA 的服務會在登入狀態、個人資料或雲端解鎖狀態改變時發出 `change` 事件：
+
+```js
+function refreshAccountUI() {
+  const signedIn = accountService.signedIn;
+  const name = accountService.displayName;
+
+  // 在這裡更新遊戲介面
+}
+
+accountService.addEventListener("change", refreshAccountUI);
+
+// 不要忘記在模組／頁面不再使用時移除
+// accountService.removeEventListener("change", refreshAccountUI);
+```
+
+請用事件更新 UI，不要每一幀輪詢帳號狀態。
 
 ---
 
-## 6. 安全與維護規範
+## 4. 如何讀取雲端存檔？
 
-這一節是所有整合者都必須遵守的規則。
+這裡要區分兩種資料：
 
-### 6.1 絕對不可提交或公開的資料
+- **帳號資料**：顯示名稱、帳號識別碼等。
+- **遊戲雲端存檔**：遊戲進度、資源、設定等完整存檔內容。
 
-以下資料不得放入 Git、前端程式碼、Issue、公開截圖或一般除錯紀錄：
+NEON-FORMULA 目前提供的是「完整遊戲存檔」讀取介面，不是任意 Firestore 欄位讀取器。
 
-- 伺服器服務帳戶金鑰或完整憑證內容。
-- 私密簽章金鑰、私密加密金鑰或復原秘密。
-- 管理者帳密、部署平台秘密環境變數。
-- 使用者密碼、登入權杖或可重複使用的驗證資料。
-- 含有真實使用者個資的測試資料或存檔。
+### 4.1 下載並解密雲端存檔
 
-若懷疑任何秘密已被提交，不能只刪除目前檔案：應通知專案管理者，依憑證類型進行撤銷／輪替，並檢查提交歷史與部署設定。
+```js
+const result = await accountService.downloadSave();
 
-### 6.2 前端不是可信任的授權邊界
+const cloudSave = result.save;
+const revision = result.revision;
 
-瀏覽器中的程式碼與畫面都可能被使用者修改。以下做法不安全：
+console.log("雲端存檔：", cloudSave);
+console.log("雲端版本：", revision);
+```
 
-- 只因為畫面顯示「已登入」就允許伺服器執行敏感操作。
-- 接受瀏覽器自行提供的 UID 作為可信任帳號。
-- 將管理權限、付費權限或其他重要權限只存在前端變數。
-- 把資料庫安全寄託在「使用者不會開發者工具」。
-- 將內部服務憑證放進前端程式碼。
+回傳值：
 
-需要保護的操作必須由伺服器端驗證身分及權限。前端的登入狀態只負責改善使用體驗。
-
-### 6.3 不可擅自更換共用登入來源
-
-共用登入依賴網站一致的來源與既有共用設定。新增遊戲或修改部署位置時，不要自行複製設定檔並建立另一個預設登入實例，也不要任意變更登入持久化行為。
-
-若確實需要更換網域、身分專案或登入提供者，應先提出整體遷移計畫，確認所有遊戲、帳號中心及伺服器端服務都能一起切換，再安排正式變更。
-
-### 6.4 不要把帳號中心改成存放遊戲資料的地方
-
-帳號中心的責任是共用身分入口。遊戲進度、雲端存檔、玩家設定與遊戲專屬資料，應由各遊戲既有資料服務管理。
-
-新增資料欄位前，先確認資料用途、保存期限、玩家是否能刪除，以及是否真的需要跨遊戲共用。避免為了方便而把不必要的個人資料集中到帳號中心。
-
----
-
-## 7. 測試與驗收清單
-
-每次修改帳號中心或共用登入整合後，至少完成以下測試。
-
-### 7.1 基本流程
-
-- [ ] 帳號中心能正常開啟。
-- [ ] 登入與建立帳號頁籤可正常切換。
-- [ ] 空白欄位及格式錯誤會得到清楚提示。
-- [ ] 正確帳密可登入。
-- [ ] 錯誤帳密不會顯示登入成功。
-- [ ] 忘記密碼流程可正常送出。
-- [ ] 登出後畫面回到未登入狀態。
-
-### 7.2 跨頁面狀態
-
-- [ ] 在帳號中心登入後，回到支援共用登入的遊戲可讀取登入狀態。
-- [ ] 在遊戲中登出後，帳號中心及其他支援頁面能反映登出狀態。
-- [ ] 重新整理頁面後，狀態能正確還原。
-- [ ] 尚未完成初始化時，不會短暫誤顯示錯誤的訪客狀態。
-- [ ] 不同瀏覽器設定檔不會被誤認為同一個登入環境。
-
-### 7.3 返回位置與異常情況
-
-- [ ] 從遊戲進入帳號中心，成功後能返回原遊戲。
-- [ ] 缺少 `returnTo` 時能回到預設遊戲入口。
-- [ ] 不合法的返回位置不會造成外部跳轉。
-- [ ] 網路中斷或服務不可用時，畫面會顯示失敗狀態。
-- [ ] 服務失敗不會被誤顯示成已完成雲端同步。
-
-### 7.4 安全檢查
-
-- [ ] 前端沒有伺服器憑證或私密金鑰。
-- [ ] 除錯紀錄沒有密碼或登入權杖。
-- [ ] 遊戲沒有把 UID 當成授權依據。
-- [ ] 使用者提供的顯示名稱以安全文字方式呈現。
-- [ ] 登出後，登入專屬 UI 與背景工作都已清理。
-
----
-
-## 8. 常見問題排查
-
-| 現象 | 優先檢查方向 |
+| 欄位 | 意義 |
 |---|---|
-| 帳號中心顯示尚未設定身分服務 | 確認專案管理者提供的正式前端設定是否正確部署 |
-| 登入成功但遊戲仍顯示訪客 | 確認遊戲是否載入共用狀態入口，以及是否等待初始狀態完成 |
-| 回到遊戲後沒有更新 | 重新整理頁面，檢查狀態事件監聽是否重複或遺漏 |
-| 忘記密碼沒有收到信 | 檢查信箱拼字、垃圾郵件匣及郵件服務狀態 |
-| 登入狀態在另一裝置不存在 | 這是不同瀏覽器／裝置環境；請在該環境正常登入 |
-| 已登入但雲端功能不可用 | 將登入狀態與遊戲雲端服務狀態分開檢查 |
-| 返回位置錯誤 | 確認遊戲路徑屬於正式網站來源，且沒有被導向帳號中心自身路徑 |
-| 登出後其他頁面未更新 | 檢查共用狀態訂閱及頁面是否仍持有舊的登入 UI |
+| `result.save` | 解密後的完整遊戲存檔物件 |
+| `result.revision` | 雲端存檔版本號 |
 
-若問題涉及伺服器設定、資料庫權限或帳號資料，應交由專案管理者處理；不要透過放寬資料庫權限或把管理憑證複製到前端來「快速修好」。
+讀取前必須符合：
+
+1. 玩家已登入。
+2. 雲端存檔金鑰已解鎖（`accountService.unlocked === true`）。
+3. 雲端確實存在存檔。
+
+若未登入、尚未解鎖、網路失敗或雲端沒有存檔，呼叫可能會丟出錯誤。請使用 `try/catch`：
+
+```js
+try {
+  const { save, revision } = await accountService.downloadSave();
+
+  console.log("取得雲端存檔", save);
+  console.log("版本", revision);
+} catch (error) {
+  console.error("讀取雲端存檔失敗：", error.message);
+}
+```
+
+### 4.2 上傳完整存檔
+
+```js
+const newRevision = await accountService.uploadSave(localSave);
+
+console.log("雲端存檔已更新，版本：", newRevision);
+```
+
+其中 `localSave` 必須是遊戲自己的完整存檔物件。
+
+若已經取得雲端版本號，可以傳入版本號，讓更新使用該版本作為基準：
+
+```js
+const { revision } = await accountService.downloadSave();
+
+const newRevision = await accountService.uploadSave(localSave, {
+  expectedRevision: revision,
+});
+```
+
+這可以避免不小心覆蓋另一台裝置剛剛上傳的新進度。若版本已被其他裝置更新，更新可能回報版本衝突；此時應重新讀取並處理衝突，不要直接無條件覆蓋。
+
+### 4.3 可以只讀取雲端存檔中的某個欄位嗎？
+
+可以先下載完整存檔，再讀取 JavaScript 物件的欄位：
+
+```js
+const { save } = await accountService.downloadSave();
+
+const coins = save.coins;
+const bestScore = save.best;
+const settings = save.settings;
+```
+
+以上欄位名稱只是示意，實際欄位必須以該遊戲的存檔結構為準。
+
+**目前沒有提供通用的 `getCloudValue("任意欄位")` 指令。** 不要自行猜測 Firestore 路徑，也不要讓遊戲直接讀取帳號資料庫。若新遊戲需要獨立的雲端設定或排行榜，應設計明確的遊戲服務介面，而不是把它偽裝成 NEON-FORMULA 的存檔欄位。
 
 ---
 
-## 9. 變更流程
+## 5. 如何取得帳號中心連結？
 
-修改共用帳號系統前，請依序進行：
+NEON-FORMULA 已提供 `accountPageUrl()`，會依目前遊戲頁面位置產生帳號中心網址：
 
-1. **確認需求**：先判斷是帳號中心 UI、共用登入狀態，還是個別遊戲的功能問題。
-2. **確認責任範圍**：優先修改負責該功能的檔案，不要順手重構共用核心。
-3. **保留相容性**：既有遊戲仍須能登入、登出及讀取狀態。
-4. **先在測試環境驗證**：至少完成第 7 節的相關測試。
-5. **檢查公開內容**：確認沒有憑證、個資、權杖或內部安全資料。
-6. **更新文件**：若使用者操作、整合介面或相容性條件改變，必須同步更新本手冊。
-7. **部署後回歸測試**：實際測試帳號中心及至少一款已整合遊戲。
+```js
+import { accountPageUrl } from "./account/config.js";
 
-### 建議提交訊息
+// 只前往帳號中心
+const url = accountPageUrl();
 
-- `docs(account): update developer guide`
-- `fix(account): correct shared sign-in state`
-- `feat(account): improve account center interface`
+// 前往帳號中心，登入後返回目前頁面
+const returnUrl = accountPageUrl({
+  returnTo: window.location.href,
+});
+```
+
+若只是要顯示一個按鈕：
+
+```js
+loginButton.addEventListener("click", () => {
+  window.location.assign(
+    accountPageUrl({ returnTo: window.location.href })
+  );
+});
+```
+
+若不是 NEON-FORMULA 專案，正式帳號中心網址為：
+
+```text
+https://fuguangji.github.io/game/account/
+```
 
 ---
 
-## 10. 文件維護原則
+## 6. 常見錯誤與正確做法
 
-本文件刻意不列出伺服器內部路由細節、資料庫結構、密碼衍生方式、加密格式、簽章驗證流程或部署秘密。這些內容不屬於一般遊戲整合者的必要知識，也不應因為「文件越詳細越好」就全部集中公開。
-
-若維護者需要處理更深層的伺服器或安全工作，應使用專案管理者核准的內部維運流程與權限，不應要求一般遊戲開發者取得不必要的高權限。
-
-**核心原則：整合者知道如何正確使用帳號中心即可；不需要知道或持有足以控制整個帳號系統的秘密。**
+| 不建議的做法 | 正確做法 |
+|---|---|
+| 頁面一載入就假設玩家未登入 | 等待 `readyPromise` 或 `accountService.restore()` |
+| 每款遊戲重新做一套登入表單 | 導向共用帳號中心 |
+| 只讀取一次登入狀態 | 監聽 `site:auth-state` 或服務的 `change` 事件 |
+| 把 UID 當成授權證明 | UID 只作為識別；重要操作由服務端驗證 |
+| 直接從遊戲前端讀取 Firestore 私有資料 | 使用已提供的帳號服務介面 |
+| 把完整存檔當成任意欄位資料庫 | 使用遊戲自己的存檔結構 |
+| 未確認版本就覆蓋雲端存檔 | 使用 `expectedRevision` 並處理版本衝突 |
+| 把密碼或權杖放進 URL | 絕不在網址傳遞敏感憑證 |
 
 ---
 
-文件版本：1.0  
-適用位置：`fuguangji/game/account/`  
-最後依據：目前 `main` 分支的帳號中心與共用登入介面。
+## 7. 最小整合範例
+
+如果你正在建立一款新的同站遊戲，且目前只需要「登入狀態 + 前往帳號中心」，可以先使用這個最小範例：
+
+```html
+<button id="login">登入／建立帳號</button>
+<p id="account-status">正在確認登入狀態…</p>
+
+<script type="module">
+  import "/game/account/auth-bootstrap.js";
+
+  const status = document.querySelector("#account-status");
+  const loginButton = document.querySelector("#login");
+
+  function render(user) {
+    status.textContent = user
+      ? `已登入：${user.displayName || "玩家"}`
+      : "目前以訪客身分遊玩";
+  }
+
+  const initial = await window.SITE_AUTH.readyPromise;
+  render(initial.user);
+
+  window.addEventListener("site:auth-state", (event) => {
+    render(event.detail.user);
+  });
+
+  loginButton.addEventListener("click", () => {
+    const url = new URL(
+      "https://fuguangji.github.io/game/account/"
+    );
+    url.searchParams.set("returnTo", window.location.href);
+    window.location.assign(url.href);
+  });
+</script>
+```
+
+這個範例只負責登入狀態顯示與帳號中心導向，不會讓新遊戲自動取得 NEON-FORMULA 的雲端存檔服務。
+
+---
+
+## 8. 開發者應記住的三個入口
+
+| 需求 | 使用方式 |
+|---|---|
+| 前往登入／註冊頁 | `https://fuguangji.github.io/game/account/` |
+| 讀取一般登入狀態 | `window.SITE_AUTH`（先載入 `/game/account/auth-bootstrap.js`） |
+| NEON-FORMULA 讀取雲端存檔 | `accountService.downloadSave()` |
+
+最後提醒：`SITE_AUTH.user` 只提供基本識別資料；它不包含密碼，也不應被當成伺服器授權依據。雲端存檔請使用遊戲已提供的服務介面，不要直接操作私有資料庫。
+
+---
+
+文件版本：2.0  
+適用路徑：`fuguangji/game/account/DEVELOPER-GUIDE.md`  
+依據：目前 `main` 分支的 `auth-bootstrap.js`、`shared-auth.js`、NEON-FORMULA `accountService` 與 `accountPageUrl()` 實作。
