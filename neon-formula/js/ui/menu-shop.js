@@ -1,4 +1,4 @@
-/** ui/menu-shop — 商城分頁：武器、角色、芯片與升級的購買 */
+/** ui/menu-shop — 商城分頁：武器、角色、琈與升級的購買 */
 import { G } from "../core/game-state.js";
 import { CH, CHS, RC, RN, TW, rollChip } from "../game/chips.js";
 import { ITK, ITM, buyW, ucost } from "../game/pickups.js";
@@ -15,7 +15,7 @@ export function xShop(v) {
     ["wp", "槍械"],
     ["it", "消耗品"],
     ["ch", "角色"],
-    ["pk", "芯片包"],
+    ["pk", "琈包"],
   ];
   const fl = xh("x-flt");
   fl.dataset.coach = "shop-subs"; // 新手導覽的聚光燈目標
@@ -204,7 +204,7 @@ export function xShop(v) {
     box.append(l);
   } else {
     box.append(
-      xh("x-sub", `用晶核開芯片包，目前持有 ${xChipTotal()} 枚芯片。`),
+      xh("x-sub", `用晶核開琈包，目前持有 ${xChipTotal()} 枚琈。`),
     );
     const l = xh("x-lst");
     XPK.forEach((p, packIndex) => {
@@ -245,7 +245,7 @@ export function xShop(v) {
           window.upd();
           const best = got.reduce((a, i) => (CH[i].r > CH[a].r ? i : a), got[0]);
           toast(
-            `開出 ${got.length} 枚芯片，最稀有：${CH[best].n}（${RN[CH[best].r]}）`,
+            `開出 ${got.length} 枚琈，最稀有：${CH[best].n}（${RN[CH[best].r]}）`,
             { type: CH[best].r >= 3 ? "success" : "info" },
           );
         }),
@@ -257,7 +257,7 @@ export function xShop(v) {
       const result = xh("x-res");
       result.dataset.coach = "pack-result";
       box.append(result);
-      result.append(xh("x-h", "本次獲得<small>芯片要裝到槍上才會生效</small>"));
+      result.append(xh("x-h", "本次獲得<small>琈要裝到槍上才會生效</small>"));
       const g = xh("x-lst");
       for (const x of G.lastPk) {
         const c = CH[x.i],
@@ -273,7 +273,7 @@ export function xShop(v) {
         );
         g.append(d);
       }
-      result.append(g, xbt("x-btn pri sm x-goBag", "到背包安裝芯片", () => xGo("i")));
+      result.append(g, xbt("x-btn pri sm x-goBag", "到背包安裝琈", () => xGo("i")));
     }
   }
 }

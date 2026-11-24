@@ -5,6 +5,8 @@ import { G } from "../core/game-state.js";
 import { fsOK, toggleFS } from "../core/input.js";
 import { KEYS, store } from "../core/save-store.js";
 import { $ } from "../core/viewport.js";
+import { enemyCatalog } from "../config/index.js";
+import { allTechniques } from "../game/techniques.js";
 
 import { CHS } from "../game/chips.js";
 
@@ -18,9 +20,11 @@ import { xLoad, xLobby, xStage } from "./menu-lobby.js";
 import { xBag } from "./menu-bag.js";
 import { xShop } from "./menu-shop.js";
 import { xCodex } from "./menu-codex.js";
+import { xTechDex } from "./menu-techdex.js";
 export { xBag, xEmb, xEquip, xUnequip } from "./menu-bag.js";
 export { xShop } from "./menu-shop.js";
 export { trPick, xCodex, xEnemyCmp } from "./menu-codex.js";
+export { xTechDex } from "./menu-techdex.js";
 export { xLoad, xLobby, xPause, xResult, xStage } from "./menu-lobby.js";
 
 /* ===== NEON-FORMULA · 新版選單（資料與工具） ===== */
@@ -137,14 +141,14 @@ export const xSide = (c, f) => {
   if (f) s.append(f);
   return s;
 };
-// 功能：加總目前已裝備或持有的芯片數量。
+// 功能：加總目前已裝備或持有的琈數量。
 export const xChipTotal = () => Object.values(SV.chips).reduce((a, b) => a + b, 0);
 
 /* ---------- 商城 ---------- */
 export const XPK = [
-  { n: "普通芯片包", cost: 30, k: 1, b: 0, g: 0 },
-  { n: "精選芯片包", cost: 80, k: 3, b: 1, g: 0 },
-  { n: "頂級芯片包", cost: 200, k: 3, b: 2, g: 1 },
+  { n: "普通琈包", cost: 30, k: 1, b: 0, g: 0 },
+  { n: "精選琈包", cost: 80, k: 3, b: 1, g: 0 },
+  { n: "頂級琈包", cost: 200, k: 3, b: 2, g: 1 },
 ];
 
 /* ---------- 版面總管 ---------- */
@@ -168,10 +172,11 @@ export function xRender() {
   const TI = {
     h: ["大廳", `最高分 ${G.best}`],
     b: ["備戰", `${(CHS[SV.char] || CHS[0]).n} · 出戰 ${G.LO.length} / ${MAX_LOADOUT} 把`],
-    i: ["背包", `芯片 ${xChipTotal()} 枚 · 槍械 ${SV.own.length} 把`],
+    i: ["背包", `琈 ${xChipTotal()} 枚 · 槍械 ${SV.own.length} 把`],
     k: ["關卡", `已通關 ${cl} / 8`],
-    m: ["商城", "強化、解鎖與芯片包"],
-    c: ["圖鑑", "玩法、操作與敵人資料"],
+    m: ["商城", "強化、解鎖與琈包"],
+    c: ["圖鑑", "玩法、操作與術士資料"],
+    s: ["術式圖鑑", `術式武器 ${allTechniques().length} 把 · 術士術式 ${enemyCatalog.all().filter((d) => d.art).length} 種`],
     a: ["個人檔案", `歡迎回來，${escapeHtml(accountService.displayName)}`], // 暱稱來自伺服器，必須先跳脫再放進 innerHTML
   }[t];
   $("xT").innerHTML = `<b>${TI[0]}</b><small>${TI[1]}</small>`;
@@ -187,7 +192,7 @@ export function xRender() {
   $("go").textContent = XS.over ? "再次出戰" : "出戰";
   v.replaceChildren();
   v.className = "x-view" + (XFIT[t] ? " fit" : "");
-  ({ h: xLobby, b: xLoad, i: xBag, k: xStage, m: xShop, c: xCodex ,a: xAccount})[t](v);
+  ({ h: xLobby, b: xLoad, i: xBag, k: xStage, m: xShop, c: xCodex, s: xTechDex, a: xAccount })[t](v);
   if (!fresh) {
     v.scrollTop = tp;
     v.querySelectorAll("[data-sc]").forEach((e) => {

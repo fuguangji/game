@@ -92,7 +92,7 @@ test("競爭模式：我的子彈打到對手幽靈 → 累積後回報 hit（�
   leave();
 });
 
-test("競爭模式：我的血量只聽伺服器；本地傷害無效；血量歸零就死亡", async () => {
+test("競爭模式：我的血量只聽伺服器；本地傷害無效；血量歸零只是倒地（遊戲不結束）", async () => {
   const { client } = await enter("arena");
   const hp0 = G.pl.hp;
   const { hurt } = await import(path.join(root, "game/battle.js"));
@@ -101,7 +101,69 @@ test("競爭模式：我的血量只聽伺服器；本地傷害無效；血量�
   client.push("combat", { type: "combat", bossHp: 1000, mobs: [], players: [{ id: "me", name: "我", hp: 50, alive: true }, { id: "p2", name: "乙", hp: 100, alive: true, x: 0.8, y: 0.8 }] });
   assert.ok(Math.abs(G.pl.hp - hp0 * 0.5) < 0.01, `伺服器血量 50% → 本地 ${G.pl.hp}/${hp0}`);
   client.push("combat", { type: "combat", bossHp: 1000, mobs: [], players: [{ id: "me", name: "我", hp: 0, alive: false }, { id: "p2", name: "乙", hp: 100, alive: true, x: 0.8, y: 0.8 }] });
-  assert.equal(fsm.state, "over", "伺服器說我 0 血 → 死亡");
+  assert.equal(fsm.state, "play", "伺服器說我 0 血 → 倒地，但戰鬥繼續（不是 game over）");
+  assert.equal(onlineMatch.isDown, true);
+  leave();
+});
+
+test("競爭模式：倒地中不能攻擊、移動、施放術式；收到 respawned 後滿血回到出生點", async () => {
+  const { client } = await enter("arena");
+  const { isBlocked, hasStatus } = await import(path.join(root, "game/status-effects.js"));
+  client.push("eliminated", { type: "eliminated", id: "me", by: "p2", respawnMs: 3000 });
+  assert.equal(onlineMatch.isDown, true);
+  assert.equal(fsm.state, "play");
+  for (const what of ["attack", "move", "skill"]) assert.equal(isBlocked(G.pl, what), true, `倒地中禁止 ${what}`);
+  assert.ok(onlineMatch.respawnIn > 2.5 && onlineMatch.respawnIn <= 3, `倒數約 3 秒（${onlineMatch.respawnIn}）`);
+  const at = { x: G.pl.x, y: G.pl.y };
+  run(60);
+  assert.ok(Math.hypot(G.pl.x - at.x, G.pl.y - at.y) < 1, "倒地中原地不動");
+  assert.equal(fsm.state, "play", "對戰期間不會因為倒地結束");
+  client.push("respawned", { type: "respawned", id: "me", x: 0.8, y: 0.2, hp: 100, invulnMs: 2000 });
+  assert.equal(onlineMatch.isDown, false);
+  assert.equal(hasStatus(G.pl, "downed"), false, "倒地狀態解除");
+  for (const what of ["attack", "move", "skill"]) assert.equal(isBlocked(G.pl, what), false, `復活後可以 ${what}`);
+  assert.equal(G.pl.hp, G.pl.mhp, "滿血");
+  const near = nearestFree(0.8 * MW, 0.2 * MW);
+  assert.ok(Math.hypot(G.pl.x - near.x, G.pl.y - near.y) < 1, "搬到伺服器給的出生點");
+  client.push("combat", { type: "combat", bossHp: 1000, mobs: [], players: [{ id: "me", name: "我", hp: 100, alive: true }, { id: "p2", name: "乙", hp: 100, alive: true, x: 0.8, y: 0.8 }] });
+  assert.equal(onlineMatch.isDown, false);
+  leave();
+});
+
+test("競爭模式：漏掉 respawned 事件時，由 combat 裡的 alive 旗標校正回來；重新開局會清掉倒地狀態", async () => {
+  const { client } = await enter("arena");
+  client.push("combat", { type: "combat", bossHp: 1000, mobs: [], players: [{ id: "me", name: "我", hp: 0, alive: false }, { id: "p2", name: "乙", hp: 100, alive: true, x: 0.8, y: 0.8 }] });
+  assert.equal(onlineMatch.isDown, true, "combat 說我不在了 → 倒地");
+  client.push("combat", { type: "combat", bossHp: 1000, mobs: [], players: [{ id: "me", name: "我", hp: 100, alive: true, x: 0.2, y: 0.8 }, { id: "p2", name: "乙", hp: 100, alive: true, x: 0.8, y: 0.8 }] });
+  assert.equal(onlineMatch.isDown, false, "combat 說我活著 → 復活");
+  client.push("eliminated", { type: "eliminated", id: "me", by: "p2", respawnMs: 3000 });
+  leave();
+  const again = await enter("arena");
+  assert.equal(onlineMatch.isDown, false, "新的一場不帶著上一場的倒地狀態");
+  again.client.push("combat", { type: "combat", bossHp: 1000, mobs: [], players: [{ id: "me", name: "我", hp: 100, alive: true }, { id: "p2", name: "乙", hp: 100, alive: true, x: 0.8, y: 0.8 }] });
+  leave();
+});
+
+test("競爭模式：對手倒地後打不到；復活後有無敵時間（子彈穿過去）、之後才能再被打", async () => {
+  const { client } = await enter("arena");
+  const ghost = () => onlineMatch.ghosts.get("p2");
+  client.push("eliminated", { type: "eliminated", id: "p2", by: "me", respawnMs: 3000 });
+  assert.equal(ghost().alive, false);
+  client.push("respawned", { type: "respawned", id: "p2", x: 0.5, y: 0.5, hp: 100, invulnMs: 60_000 });
+  assert.equal(ghost().alive, true);
+  assert.equal(ghost().hp, 100);
+  const near = nearestFree(0.5 * MW, 0.5 * MW);
+  assert.ok(Math.hypot(ghost().tx - near.x, ghost().ty - near.y) < 1, "對手出現在復活點");
+  const bullet = () => ({ x: ghost().tx, y: ghost().ty, life: 1, dmg: 20, own: true });
+  const b1 = bullet();
+  onlineMatch.bulletVsGhosts(b1, 4);
+  assert.equal(b1.life, 1, "無敵中：子彈不會被吃掉，也不回報傷害");
+  run(30);
+  assert.equal(client.of("hit").length, 0, "沒有對無敵的對手回報 hit");
+  ghost().invulnUntil = 0;
+  const b2 = bullet();
+  onlineMatch.bulletVsGhosts(b2, 4);
+  assert.equal(b2.life, 0, "無敵結束後子彈命中");
   leave();
 });
 

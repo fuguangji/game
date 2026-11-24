@@ -462,7 +462,7 @@ export const ULN = [],
           dmg: 70,
           kb: 500,
           wd: 3,
-          col: "#b45cff",
+          col: "#bd70ff",
         });
     },
     6() {

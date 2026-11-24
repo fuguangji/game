@@ -94,7 +94,7 @@ test("設定：自動瞄準與顯示偏好會寫回遊戲／設定儲存；重�
   assert.equal(aura.checked, true, "還原設定後畫面同步");
   host.findAll((e) => e.textContent === "重看戰鬥教學")[0].click();
   assert.equal(calls.tutorial, 1);
-  host.findAll((e) => e.textContent === "重看商店與芯片導覽")[0].click();
+  host.findAll((e) => e.textContent === "重看商店與琈導覽")[0].click();
   assert.equal(calls.shopGuide, 1);
   void skin; page.destroy();
 });

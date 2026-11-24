@@ -1,4 +1,4 @@
-/** ui/workshop — 芯片工坊與訓練場改裝 */
+/** ui/workshop — 琈工坊與訓練場改裝 */
 import { G } from "../core/game-state.js";
 import { CH, RC, RN, TW, chipApply, chipAvail, chipEl, chipWhere, modW, rollChip } from "../game/chips.js";
 import { CC, SV, UL, save } from "../game/progress.js";
@@ -63,8 +63,8 @@ export function wsR(el) {
     const k = nextEmpty(m);
     G.SLI = k < 0 ? 0 : k;
   }
-  el.append(dv("sec", "芯片改裝"));
-  el.append(dv("hint", "① 選槍　② 選槽位　③ 點下方芯片安裝（顏色 = 稀有度）"));
+  el.append(dv("sec", "琈改裝"));
+  el.append(dv("hint", "① 選槍　② 選槽位　③ 點下方琈安裝（顏色 = 稀有度）"));
   const wg = dv("chw");
   for (const i of own) {
     const mm = gm(i),
@@ -133,7 +133,7 @@ export function wsR(el) {
       d.append(
         dv(
           "chb",
-          `<b>槽位 ${k + 1}</b><small>${k === G.SLI ? "▶ 點下方芯片安裝到這裡" : "空槽 · 點此選取"}</small>`,
+          `<b>槽位 ${k + 1}</b><small>${k === G.SLI ? "▶ 點下方琈安裝到這裡" : "空槽 · 點此選取"}</small>`,
         ),
       );
     }
@@ -192,7 +192,7 @@ export function wsR(el) {
   const owned = CH.map((c, i) => i).filter((i) => SV.chips[i] > 0),
     total = Object.values(SV.chips).reduce((a, b) => a + b, 0);
   el.append(
-    dv("sec", `芯片庫存 · ${total} 枚 · 圖鑑 ${owned.length}/${CH.length}`),
+    dv("sec", `琈庫存 · ${total} 枚 · 圖鑑 ${owned.length}/${CH.length}`),
   );
   const lg = dv("chlg");
   RN.forEach((n, t) => {
@@ -203,7 +203,7 @@ export function wsR(el) {
   });
   el.append(lg);
   if (!owned.length) {
-    el.append(dv("hint", "還沒有芯片：打 Boss 或到商城買芯片包"));
+    el.append(dv("hint", "還沒有琈：打 Boss 或到商城買琈包"));
     return;
   }
   for (let t = 4; t >= 0; t--) {
@@ -263,14 +263,14 @@ export function csR(el) {
   el.append(
     dv(
       "sec",
-      "芯片包（晶核）· 持有芯片 " +
+      "琈包（晶核）· 持有琈 " +
         Object.values(SV.chips).reduce((a, b) => a + b, 0),
     ),
   );
   const PK = [
-      { n: "普通芯片包", cost: 30, k: 1, b: 0, g: 0 },
-      { n: "精選芯片包", cost: 80, k: 3, b: 1, g: 0 },
-      { n: "頂級芯片包", cost: 200, k: 3, b: 2, g: 1 },
+      { n: "普通琈包", cost: 30, k: 1, b: 0, g: 0 },
+      { n: "精選琈包", cost: 80, k: 3, b: 1, g: 0 },
+      { n: "頂級琈包", cost: 200, k: 3, b: 2, g: 1 },
     ],
     g = dv("chpk");
   for (const p of PK) {

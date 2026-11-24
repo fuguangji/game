@@ -22,7 +22,7 @@ Set `ALLOWED_ORIGINS` to the exact deployed frontend origin(s). 前端在「個�
 
 | 玩法（前端顯示） | 協定 `mode` | 規則 |
 |---|---|---|
-| **競爭模式** | `arena` | 玩家互相對戰，也能打 3 隻伺服器管的弱敵人（得分、6 秒重生）。玩家血量 100，**由伺服器決定**，歸零淘汰；剩最後一人或 150 秒到，以「存活 → 分數 → 血量」排名。至少 2 人 |
+| **競爭模式** | `arena` | 玩家互相對戰，也能打 3 隻伺服器管的弱敵人（得分、6 秒重生）。玩家血量 100，**由伺服器決定**，歸零倒地、`respawnMs`（3 秒）後在出生點滿血復活並無敵 `respawnInvulnMs`（2 秒），不淘汰；150 秒到才結算，以「擊倒 → 分數 → 較少倒地」排名（房間只剩一人也會提早結束）。伺服器多送 `respawned` 事件，`eliminated` 帶 `respawnMs`。至少 2 人 |
 | **合作模式** | `boss` | 大家打同一隻 Boss，共用 1000 單位血量；各端自己模擬 Boss 行為，只共享血量與「誰倒下」。Boss 歸零全員勝利，全員倒下失敗。1 人即可 |
 
 用戶端 → 伺服器：`auth`、`join {code, mode}`、`start`、`reset`、`leave`、`move {x, y, hp?}`、`shot {shots:[{x,y,vx,vy}]}`（只轉發給別人看，純視覺）、`hit {target, dmg}`（競爭：打中玩家 id 或弱敵人 `m1…`）、`bossDamage {amount}`（合作：Boss 最大血量的千分比）、`died`（合作：自己倒下）、`attack`（舊版，只在大廳可用）。 另有 `ping {t}`：伺服器原樣回 `pong {t}`，用來量來回延遲。

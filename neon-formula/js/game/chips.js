@@ -1,4 +1,4 @@
-/** game/chips — 芯片資料與改裝運算 */
+/** game/chips — 琈資料與改裝運算 */
 import { G } from "../core/game-state.js";
 import { flash } from "./boss.js";
 import { CC, SV, save } from "./progress.js";
@@ -160,7 +160,7 @@ export const TW = [
   [24, 36, 26, 11, 3],
   [0, 30, 42, 22, 6],
 ];
-// 功能：依機率與稀有度抽取芯片。
+// 功能：依機率與稀有度抽取琈。
 export function rollChip(b, mt) {
   const w = (TW[+b || 0] || TW[0]).slice();
   for (let t = 0; t < (mt || 0); t++) w[t] = 0;
@@ -243,7 +243,7 @@ export function chipWhere(i) {
     .filter(Boolean)
     .join("、");
 }
-// 功能：將芯片效果合併至武器數值。
+// 功能：將琈效果合併至武器數值。
 export function chipApply(w, list) {
   const o = normalizeWeaponProperties(Object.assign({}, w));
   for (const c of list) if (CH[c]) CH[c].fn(o);
@@ -453,7 +453,7 @@ CH.push(
   },
   {
     n: "狂暴",
-    c: "#ff4d4d",
+    c: "#ff5c5c",
     r: 3,
     d: "傷害 +55%、射擊間隔 -15%",
     fn: (o) => {
@@ -549,6 +549,67 @@ CH.push(
       o.pierce = 1;
       o.bn = (o.bn || 0) + 3;
       o.dmg *= 1.3;
+    },
+  },
+  // ── 第二批新增的 5 種琈（皆接在最後，不會改變舊存檔裡琈的編號）──
+  {
+    n: "穿雲",
+    c: "#8fd8ff",
+    r: 1,
+    d: "子彈穿透敵人、射程 +20%，傷害 -10%",
+    fn: (o) => {
+      o.pierce = 1;
+      o.life *= 1.2;
+      o.dmg *= 0.9;
+    },
+  },
+  {
+    n: "凝神",
+    c: "#b8a0ff",
+    r: 2,
+    d: "18% 機率造成 2 倍傷害、散射 -35%，射擊間隔 +10%",
+    fn: (o) => {
+      o.cr = (o.cr || 0) + 0.18;
+      o.cm = Math.max(o.cm || 0, 2);
+      o.acc *= 0.65;
+      o.mp *= 0.65;
+      o.cd *= 1.1;
+    },
+  },
+  {
+    n: "靈樞",
+    c: "#6affc0",
+    r: 2,
+    d: "命中回血、彈藥回復 +25%",
+    fn: (o) => {
+      o.lk = 1;
+      o.rs *= 0.8;
+    },
+  },
+  {
+    n: "破軍",
+    c: "#ff7a5a",
+    r: 3,
+    d: "傷害 +35%、破牆 +2、擊退 x1.8，子彈速度 -10%",
+    fn: (o) => {
+      o.dmg *= 1.35;
+      o.wd = (o.wd || 0) + 2;
+      o.kb *= 1.8;
+      o.v *= 0.9;
+    },
+  },
+  {
+    n: "璇璣",
+    c: "#ffe08a",
+    r: 4,
+    d: "追蹤、連鎖電擊、撞牆反彈 +1 次、15% 機率 2.2 倍傷害，射擊間隔 -10%",
+    fn: (o) => {
+      o.hm = 1;
+      o.ch = 1;
+      o.bn = (o.bn || 0) + 1;
+      o.cr = (o.cr || 0) + 0.15;
+      o.cm = Math.max(o.cm || 0, 2.2);
+      o.cd *= 0.9;
     },
   },
 );

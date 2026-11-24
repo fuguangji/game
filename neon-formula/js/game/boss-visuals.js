@@ -164,9 +164,9 @@ export function drawWarn() {
     const y = G.H * 0.4;
     cx.save();
     cx.globalAlpha = Math.min(1, G.bossIn * 1.2);
-    cx.fillStyle = "#ff2a4a22";
+    cx.fillStyle = "#ff5a7322";
     cx.fillRect(0, y - 34 * u, G.W, 68 * u);
-    cx.fillStyle = "#ff2a4a33";
+    cx.fillStyle = "#ff5a7333";
     for (let sx = -((G.time * 90) % 70); sx < G.W; sx += 70) {
       cx.beginPath();
       cx.moveTo(sx, y - 34 * u);
@@ -175,7 +175,7 @@ export function drawWarn() {
       cx.lineTo(sx - 26, y + 34 * u);
       cx.fill();
     }
-    cx.strokeStyle = "#ff2a4a";
+    cx.strokeStyle = "#ff5a73";
     cx.lineWidth = 3;
     cx.beginPath();
     cx.moveTo(0, y - 34 * u);
@@ -184,8 +184,8 @@ export function drawWarn() {
     cx.lineTo(G.W, y + 34 * u);
     cx.stroke();
     cx.globalAlpha = Math.min(1, G.bossIn) * (0.6 + 0.4 * Math.sin(G.time * 16));
-    cx.fillStyle = "#ff2a4a";
-    cx.shadowColor = "#ff2a4a";
+    cx.fillStyle = "#ff5a73";
+    cx.shadowColor = "#ff5a73";
     cx.shadowBlur = 22;
     cx.font = `bold ${38 * u}px ui-monospace,monospace`;
     cx.textAlign = "center";

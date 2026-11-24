@@ -60,7 +60,7 @@ export function placeTiles(stage, index = 0) {
       const idx = j * N + i;
       if (G.grid[idx] !== 0 || Math.max(Math.abs(i - CENTER), Math.abs(j - CENTER)) <= SAFE_RADIUS) continue;
       for (let k = 0; k < TILES.length; k++) {
-        const t = TILES[k], d = t.density?.(stage, index) ?? 0;
+        const t = TILES[k], d = stage?.terrain?.[t.name] ?? t.density?.(stage, index) ?? 0; // 內建方塊的密度寫在關卡表（STG.terrain），自訂方塊仍可用 density
         if (d > 0 && Math.random() < d) {
           G.tile[idx] = k + 1;
           if (t.solid) G.grid[idx] = t.hp;
@@ -107,10 +107,9 @@ export function drawTiles(cx, i0, i1, j0, j1, time) {
 }
 
 /* ───────────── 方塊清單：新增方塊從這裡開始（範例見 README） ───────────── */
-/** 關卡編號（STG 索引）：0 訓練場、1 霓虹街區、2 數據峽谷、3 虛空核心、4 冰封港灣、5 毒蜂巢穴、6 虛空裂隙、7 終焉之塔、8 熔岩熔爐、9 雷暴平原、10 棱鏡迴廊、11 終焉黎明、12 無盡深淵 */
+/** 內建方塊在各關的出現機率寫在 progress.js 的 STG[i].terrain（方塊名稱 → 每格機率）；自訂方塊也可以直接用 density 函式 */
 registerTile({
   name: "炸藥桶", color: "#ffaa00", solid: true, hp: 1,
-  density: (_stage, index) => (index >= 2 ? 0.012 : 0),
   onBreak(x, y, { zones }) {
     zones.push({ k: "bomb", x, y, r: 90, t: 0.3, max: 0.3, col: "#ff9f2a", dmg: 30 });
   },
@@ -126,7 +125,6 @@ registerTile({
 });
 registerTile({
   name: "冰面", color: "#a0e0ff", solid: false,
-  density: (_stage, index) => (index === 4 ? 0.07 : index === 12 ? 0.02 : 0),
   onStand(p, dt, { applyStatus }) {
     applyStatus(p, "fast", { duration: 0.1 });
   },
@@ -141,14 +139,13 @@ registerTile({
   }
 });
 registerTile({
-  name: "岩漿地板", color: "#ff3300", solid: false,
-  density: (_stage, index) => (index === 8 ? 0.06 : index === 11 ? 0.04 : [3, 7].includes(index) ? 0.03 : index === 12 ? 0.02 : 0),
+  name: "岩漿地板", color: "#ff6038", solid: false,
   onStand(p, dt, { applyStatus }) {
     applyStatus(p, "burn", { duration: 2.5 }); // 離開後再燒 2.5 秒（原本 10 秒，踩一下就燒太久）
   },
   draw(cx, x, y, size, time) {
     cx.save();
-    cx.fillStyle = "#ff330055";
+    cx.fillStyle = "#ff603855";
     cx.fillRect(x + 2, y + 2, size - 4, size - 4);
     cx.strokeStyle = "#ff0000";
     cx.lineWidth = 3;
@@ -158,7 +155,6 @@ registerTile({
 });
 registerTile({
   name: "毒氣地板", color: "#00ff00", solid: false,
-  density: (_stage, index) => (index === 5 ? 0.06 : [6, 12].includes(index) ? 0.02 : 0),
   onStand(p, dt, { applyStatus }) {
     applyStatus(p, "poison", { duration: 0.5 });
   },
@@ -174,7 +170,6 @@ registerTile({
 });
 registerTile({
   name: "磁化地板", color: "#ffe14a", solid: false,
-  density: (_stage, index) => (index === 9 ? 0.06 : index === 10 ? 0.03 : index === 12 ? 0.02 : 0),
   onStand(p, dt, { applyStatus }) {
     applyStatus(p, "slow", { duration: 0.4 }); // 踩在磁場上被吸住：移動變慢
   },
@@ -197,7 +192,6 @@ registerTile({
 });
 registerTile({
   name: "治療泉", color: "#3dff8f", solid: false,
-  density: (_stage, index) => (index >= 1 ? 0.006 : 0),
   onStand(p, dt) {
     p.hp = Math.min(p.mhp, p.hp + 6 * dt); // 站著每秒回 6 點血
   },

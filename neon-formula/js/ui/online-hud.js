@@ -36,9 +36,9 @@ export function mountOnlineHud(match) {
       return;
     }
     if (onlineState.pvp) {
-      const alive = s.players.filter((p) => p.alive !== false).length;
       const left = s.endsAt ? Math.max(0, s.endsAt - Date.now()) : 0;
-      strip.textContent = `競爭模式 · ${s.endsAt ? `剩 ${fmtTime(left)} · ` : ""}存活 ${alive}/${s.players.length} · 我的分數 ${Math.round(me?.score ?? 0)}${ping}`;
+      const down = match.isDown ? ` · 你已倒地，${Math.ceil(match.respawnIn)} 秒後復活` : "";
+      strip.textContent = `競爭模式 · ${s.endsAt ? `剩 ${fmtTime(left)} · ` : ""}擊倒 ${me?.kills ?? 0} · 倒地 ${me?.deaths ?? 0} · 我的分數 ${Math.round(me?.score ?? 0)}${down}${ping}`;
     } else {
       const mates = [...match.ghosts.values()].map((g) => `${g.name} ${g.connected === false ? "（斷線）" : g.alive ? `${Math.round(g.hp ?? 0)}%` : "倒下"}`);
       strip.textContent = `合作模式 · Boss ${Math.round((s.bossHp / s.bossPool) * 100)}%${mates.length ? ` · 隊友：${mates.join("、")}` : ""}${ping}`;
@@ -56,7 +56,7 @@ export function mountOnlineHud(match) {
     const title = !r ? "連線中斷" : r.mode === "boss" ? (r.victory ? "討伐成功！" : "討伐失敗") : won ? "你獲勝了！" : `${nameOf(r.winnerId)} 獲勝`;
     const rows = (r?.scores ?? []).map((x, i) => h("li", { class: x.id === match.myId ? "me" : "" },
       h("span", {}, `${i + 1}. ${x.name}`),
-      h("span", {}, r.mode === "boss" ? `貢獻 ${x.score}` : `擊倒 ${x.kills} · 分數 ${x.score}`),
+      h("span", {}, r.mode === "boss" ? `貢獻 ${x.score}` : `擊倒 ${x.kills} · 倒地 ${x.deaths ?? 0} · 分數 ${x.score}`),
     ));
     panel.replaceChildren(h("div", { class: "ol-card" },
       h("h2", {}, title),

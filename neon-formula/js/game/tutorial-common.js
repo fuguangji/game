@@ -40,7 +40,7 @@ export function commonSteps(h) {
     kill: {
       title: "擊敗敵人",
       text: "擊敗 2 個靜止的追擊靶！命中會把敵人擊退，擊退力強的武器更容易拉開距離。",
-      tip: "敵人被擊敗會掉金幣與補給；金幣可以在商店買芯片強化武器。",
+      tip: "敵人被擊敗會掉金幣與補給；金幣可以在商店買琈強化武器。",
       setup: () => spawnDummies(2),
       keep: (ctl) => { if (G.en.length === 0 && (ctl.stats.kills || 0) < 2) spawnDummies(2 - (ctl.stats.kills || 0)); },
       progress: (s) => s.kills / 2,

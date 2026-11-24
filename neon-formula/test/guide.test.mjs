@@ -13,7 +13,7 @@ test("下一步建議：教學做完後先推商店導覽，導覽完成後才�
   assert.match(X.suggestNextStep().text, /新手導覽/);
   store.setString(KEYS.shopGuideDone, "1");
   SV.chips = {}; SV.co = 0; assert.equal(X.suggestNextStep(), null);
-  SV.co = 30; assert.match(X.suggestNextStep().text, /芯片包/);
+  SV.co = 30; assert.match(X.suggestNextStep().text, /琈包/);
   SV.chips = { 0: 1 }; SV.mods = {}; assert.match(X.suggestNextStep().text, /還沒裝上/);
   SV.mods = { [G.LO[0]]: [0, -1] };
   SV.mods = Object.fromEntries(G.LO.map((w) => [w, [0, 0]])); assert.equal(X.suggestNextStep(), null, "所有出戰槍都滿槽就不再提示");
@@ -22,7 +22,7 @@ test("下一步建議：教學做完後先推商店導覽，導覽完成後才�
 test("新手補給：只送一次一包的晶核；導覽可開始，跳過也算完成", () => {
   store.setString(KEYS.starterGift, "0"); SV.co = 5;
   X.grantStarterCores();
-  assert.equal(SV.co, 5 + X.XPK[0].cost, "第一次送一包普通芯片包的晶核");
+  assert.equal(SV.co, 5 + X.XPK[0].cost, "第一次送一包普通琈包的晶核");
   X.grantStarterCores();
   assert.equal(SV.co, 5 + X.XPK[0].cost, "重看導覽不會再送");
   const realGet = document.getElementById; // 假 DOM 的 classList.contains 永遠為真，會讓導覽以為選單已關閉

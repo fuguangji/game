@@ -5,8 +5,9 @@
  *   競爭模式（arena，協定名稱沿用）：
  *     - 沒有波次；所有人在同一張地圖（伺服器給種子，大家產生一樣的地圖）互相對戰。
  *     - 我的「普通武器子彈」打到別人的幽靈 → 回報給伺服器（hit），伺服器扣血並廣播；
- *       我自己的血量只聽伺服器的（本地傷害一律忽略），血量歸零就淘汰。
- *     - 場上有 3 隻伺服器管的弱敵人，打倒得分。剩最後一人或時間到結算。
+ *       我自己的血量只聽伺服器的（本地傷害一律忽略），血量歸零就「倒地」：不能動、不能攻擊，
+ *       等伺服器的 respawned 通知後在出生點滿血復活（有短暫無敵）。不會被淘汰。
+ *     - 場上有 3 隻伺服器管的弱敵人，打倒得分。時間到結算，依擊倒數排名。
  *   合作模式（boss）：
  *     - 大家各自在自己的畫面打同一隻 Boss（行為各自模擬），但 Boss 血量共用一條：
  *       本地 Boss 掉的血回報給伺服器（bossDamage，Boss 最大血量的千分比），伺服器彙總後廣播，
@@ -17,17 +18,18 @@
  *     會先收掉上一場、直接進入新的一場；否則你的畫面不會進場，房主就會變成一個人在打、永遠沒人打得到。
  *   - 隊友／對手以「幽靈」呈現，只同步位置與子彈外觀；技能、爆炸、地面效果不會傷害對手，也看不到對方的技能特效。
  *   - 傷害是用戶端回報，伺服器只做上限／頻率／距離檢查（防離譜，不是防外掛）。
- *   - 每位玩家的武器、角色、芯片是各自的存檔；為了公平可以之後加上「統一配置」。
+ *   - 每位玩家的武器、角色、琈是各自的存檔；為了公平可以之後加上「統一配置」。
  */
 import { bossCatalog } from "../config/index.js";
 import { G } from "../core/game-state.js";
 import { fsm } from "../core/state-machine.js";
 import { $, MW, N, T } from "../core/viewport.js";
 import { bossIntro } from "./boss-visuals.js";
-import { hurt, mkEn, setup } from "./battle.js";
+import { mkEn, setup } from "./battle.js";
 import { kill } from "./enemy-death.js";
 import { onlineState } from "./online-state.js";
 import { SV } from "./progress.js";
+import { applyStatus, clearStatus } from "./status-effects.js";
 import { applyLO } from "./weapons.js";
 import { burst } from "./world-helpers.js";
 
@@ -46,8 +48,12 @@ const SHOT_EVERY = 0.08;
 /** 命中對手幽靈的半徑：比身體稍大，補償 10 Hz 位置回報與網路延遲（太小會讓人打不到對手，看起來像無敵） */
 const GHOST_R = 20;
 const MOB_R = 11;
-const COLORS = ["#22e6ff", "#ff3d9a", "#ffe14a", "#9dff3d"];
+const COLORS = ["#22e6ff", "#ff51a5", "#ffe14a", "#9dff3d"];
 const REMOTE_SHOT_LIFE = 0.9;
+/** 伺服器沒有附上時間時的預設值（毫秒）：與 neon-shard-api 的 MATCH_RULES.respawnMs / respawnInvulnMs 一致 */
+const DEFAULT_RESPAWN_MS = 3000;
+const DEFAULT_INVULN_MS = 2000;
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 /** 帶種子的亂數（mulberry32）：讓所有玩家產生一樣的地圖 */
 export function seededRandom(seed) {
@@ -116,6 +122,10 @@ export class OnlineMatch extends EventTarget {
   #lastBossHp = 0;
   #lastServerHp = 100;
   #sentDied = false;
+  /** 競爭模式：我現在是倒地狀態（等復活）；與復活的本機時刻、無敵結束的本機時刻 */
+  #down = false;
+  #respawnAt = 0;
+  #invulnUntil = 0;
   #savedStage = null;
 
   /** @param {{createClient: () => import('../profile/realtime-client.js').RealtimeClient, backToMenu?: () => void}} o */
@@ -128,6 +138,10 @@ export class OnlineMatch extends EventTarget {
   /** 繪製與 HUD 用：幽靈玩家（不含自己） */
   get ghosts() { return this.#ghosts; }
   get mobs() { return this.#mobs; }
+  /** 競爭模式：我是否倒地中 */
+  get isDown() { return this.#down; }
+  /** 競爭模式：距離復活還有幾秒（沒倒地是 0） */
+  get respawnIn() { return this.#down ? Math.max(0, (this.#respawnAt - now()) / 1000) : 0; }
 
   #set(patch) {
     this.#state = { ...this.#state, ...patch };
@@ -211,6 +225,7 @@ export class OnlineMatch extends EventTarget {
     on("shot", (d) => this.#onShot(d));
     on("combat", (d) => this.#onCombat(d));
     on("eliminated", (d) => this.#onEliminated(d));
+    on("respawned", (d) => this.#onRespawned(d));
     on("end", (d) => this.#finish(d.result));
   }
 
@@ -230,7 +245,7 @@ export class OnlineMatch extends EventTarget {
 
   #upsertGhost(p) {
     const g = this.#ghosts.get(p.id) ?? { id: p.id, x: p.x * MW, y: p.y * MW, tx: p.x * MW, ty: p.y * MW, col: COLORS[this.#ghosts.size % COLORS.length], alive: true };
-    Object.assign(g, { name: p.name, hp: p.hp, alive: p.alive !== false, kills: p.kills ?? 0, score: p.score ?? 0, connected: p.connected !== false });
+    Object.assign(g, { name: p.name, hp: p.hp, alive: p.alive !== false, kills: p.kills ?? 0, deaths: p.deaths ?? 0, score: p.score ?? 0, connected: p.connected !== false });
     if (Number.isFinite(p.x) && !onlineState.active) { g.tx = p.x * MW; g.ty = p.y * MW; g.x = g.tx; g.y = g.ty; }
     this.#ghosts.set(p.id, g);
   }
@@ -257,7 +272,12 @@ export class OnlineMatch extends EventTarget {
     const me = this.myId;
     for (const p of d.players ?? []) {
       if (p.id === me) {
-        if (onlineState.pvp) this.#applyServerHp(p.hp);
+        if (onlineState.pvp) {
+          this.#applyServerHp(p.hp);
+          // 以伺服器的 alive 為準：重連或漏掉單一事件時，倒地／復活狀態也會校正回來
+          if (p.alive === false && !this.#down) this.#goDown(DEFAULT_RESPAWN_MS);
+          else if (p.alive !== false && this.#down) this.#respawnMe(p.x, p.y, 0);
+        }
         continue;
       }
       this.#upsertGhost(p);
@@ -268,11 +288,72 @@ export class OnlineMatch extends EventTarget {
   }
 
   #onEliminated(d) {
+    if (d.id === this.myId) {
+      if (onlineState.pvp) this.#goDown(d.respawnMs ?? DEFAULT_RESPAWN_MS);
+      return;
+    }
     const g = this.#ghosts.get(d.id);
     if (g) {
       g.alive = false;
+      g.hp = 0;
+      g.respawnAt = d.respawnMs ? now() + d.respawnMs : 0;
       if (onlineState.active) burst(g.x, g.y, g.col, 30, 260, 3, 0.8);
     }
+  }
+
+  /** 競爭模式：有人復活（包含我自己）。位置與血量都以伺服器為準 */
+  #onRespawned(d) {
+    if (!onlineState.pvp) return;
+    if (d.id === this.myId) { this.#respawnMe(d.x, d.y, d.invulnMs ?? DEFAULT_INVULN_MS); return; }
+    const g = this.#ghosts.get(d.id);
+    if (!g) return;
+    const at = Number.isFinite(d.x) && Number.isFinite(d.y) ? nearestFree(d.x * MW, d.y * MW) : { x: g.x, y: g.y };
+    g.x = g.tx = at.x;
+    g.y = g.ty = at.y;
+    g.alive = true;
+    g.hp = Number.isFinite(d.hp) ? d.hp : 100;
+    g.respawnAt = 0;
+    g.invulnUntil = now() + (d.invulnMs ?? DEFAULT_INVULN_MS);
+    if (onlineState.active) burst(g.x, g.y, g.col, 24, 220, 3, 0.7);
+  }
+
+  /** 競爭模式：我被打倒。留在戰場上（不是結束），但不能動、不能攻擊，直到伺服器宣布復活 */
+  #goDown(respawnMs) {
+    if (this.#down) return;
+    this.#down = true;
+    this.#respawnAt = now() + respawnMs;
+    this.#pendingHits.clear();
+    this.#shotQueue.length = 0;
+    this.#lastServerHp = 0;
+    G.pl.hp = 1;
+    G.pl.sh = 0;
+    G.pl.dashT = 0;
+    G.pl.vx = G.pl.vy = G.pl.pvx = G.pl.pvy = 0;
+    applyStatus(G.pl, "downed", { duration: 3600 });
+    G.shake = Math.max(G.shake, 18);
+    G.HF = Math.max(G.HF, 0.8);
+    G.HC = "#ff1e3c";
+    burst(G.pl.x, G.pl.y, "#22e6ff", 60, 380, 3, 1.1);
+  }
+
+  /** 競爭模式：我復活了。滿血、搬到伺服器給的出生點、鏡頭跟過去，並顯示無敵光圈 */
+  #respawnMe(sx, sy, invulnMs) {
+    this.#down = false;
+    this.#respawnAt = 0;
+    this.#invulnUntil = invulnMs > 0 ? now() + invulnMs : 0;
+    this.#lastServerHp = 100;
+    clearStatus(G.pl, "downed");
+    G.pl.hp = G.pl.mhp;
+    G.pl.dashT = 0;
+    G.pl.vx = G.pl.vy = 0;
+    if (Number.isFinite(sx) && Number.isFinite(sy)) {
+      const at = nearestFree(sx * MW, sy * MW);
+      G.pl.x = at.x;
+      G.pl.y = at.y;
+    }
+    G.camx = G.pl.x - G.W / G.S / 2;
+    G.camy = G.pl.y - G.H / G.S / 2;
+    burst(G.pl.x, G.pl.y, "#ffffff", 30, 260, 3, 0.8);
   }
 
   /* ───────── 對戰開始／結束 ───────── */
@@ -297,6 +378,8 @@ export class OnlineMatch extends EventTarget {
     this.#shotQueue.length = 0;
     this.#pendingBoss = 0;
     this.#sentDied = false;
+    this.#down = false;
+    this.#respawnAt = this.#invulnUntil = 0;
     this.#lastServerHp = 100;
     this.#moveAcc = this.#dmgAcc = this.#shotAcc = this.#hudAcc = 0;
 
@@ -326,6 +409,7 @@ export class OnlineMatch extends EventTarget {
       }
       g.alive = true;
       g.hp = 100;
+      g.respawnAt = g.invulnUntil = 0;
     }
 
     if (!arena) this.#spawnRaidBoss(msg);
@@ -373,6 +457,9 @@ export class OnlineMatch extends EventTarget {
     onlineState.pvp = false;
     onlineState.coop = false;
     onlineState.onPauseRequest = null;
+    if (this.#down) clearStatus(G.pl, "downed");
+    this.#down = false;
+    this.#respawnAt = this.#invulnUntil = 0;
     if (this.#savedStage !== null) { SV.sel = this.#savedStage; this.#savedStage = null; }
     G.en.length = 0;
     this.#shots.length = 0;
@@ -395,13 +482,7 @@ export class OnlineMatch extends EventTarget {
       G.shake = Math.max(G.shake, Math.min(20, 3 + lost * 0.4));
       burst(G.pl.x, G.pl.y, "#ff3d6a", 10, 200, 2.5, 0.5);
     }
-    if (hp <= 0) {
-      G.pl.hp = 1;
-      G.pl.sh = 0;
-      G.pl.dashT = 0;
-      onlineState.applying = true;
-      try { hurt(1e9); } finally { onlineState.applying = false; }
-    }
+    if (hp <= 0) this.#goDown(DEFAULT_RESPAWN_MS); // 不再呼叫 hurt()：那會結束遊戲；倒地由伺服器計時復活
   }
 
   /** 我的子彈打到幽靈或弱敵人（由 simulation 在每顆我方子彈的碰撞檢查後呼叫） */
@@ -409,7 +490,7 @@ export class OnlineMatch extends EventTarget {
     if (!onlineState.pvp) return;
     const pierce = b.pierce || b.pe;
     for (const g of this.#ghosts.values()) {
-      if (!g.alive || b.life <= 0) continue;
+      if (!g.alive || b.life <= 0 || (g.invulnUntil ?? 0) > now()) continue; // 倒地中、剛復活無敵的對手打不到（伺服器也會擋）
       const dx = g.tx - b.x, dy = g.ty - b.y, r = GHOST_R + bulletR; // 用最新回報的位置：平滑後的顯示位置會落後最多約 0.1 秒
       if (dx * dx + dy * dy >= r * r || (pierce && b.hit?.includes(g))) continue;
       this.#claim(g.id, b.dmg);
@@ -538,6 +619,7 @@ export class OnlineMatch extends EventTarget {
     }
     cx.font = "11px sans-serif";
     cx.textAlign = "center";
+    const t = now();
     for (const g of this.#ghosts.values()) {
       cx.globalAlpha = g.alive ? 0.95 : 0.3;
       cx.fillStyle = `${g.col}33`;
@@ -555,6 +637,23 @@ export class OnlineMatch extends EventTarget {
       cx.fillRect(g.x - 14, g.y - GHOST_R - 8, 28, 3);
       cx.fillStyle = g.col;
       cx.fillRect(g.x - 14, g.y - GHOST_R - 8, 28 * Math.max(0, Math.min(1, (g.hp ?? 0) / 100)), 3);
+      if (!g.alive && g.respawnAt) { // 倒地中：標示幾秒後復活
+        cx.globalAlpha = 1;
+        cx.fillStyle = g.col;
+        cx.fillText(`復活 ${Math.max(0, Math.ceil((g.respawnAt - t) / 1000))}`, g.x, g.y + GHOST_R + 14);
+      } else if (g.alive && (g.invulnUntil ?? 0) > t) this.#drawShield(cx, g.x, g.y, GHOST_R + 6, g.col, t);
+    }
+    if (onlineState.pvp && G.pl) { // 我自己：倒地倒數、復活後的無敵光圈
+      if (this.#down) {
+        cx.globalAlpha = 1;
+        cx.font = "bold 16px sans-serif";
+        cx.lineWidth = 3;
+        cx.strokeStyle = "#06100d";
+        cx.fillStyle = "#ffffff";
+        const label = `倒地 · ${Math.ceil(this.respawnIn)} 秒後復活`;
+        cx.strokeText(label, G.pl.x, G.pl.y - 34);
+        cx.fillText(label, G.pl.x, G.pl.y - 34);
+      } else if (this.#invulnUntil > t) this.#drawShield(cx, G.pl.x, G.pl.y, 26, "#ffffff", t);
     }
     cx.globalAlpha = 1;
     cx.globalCompositeOperation = "lighter";
@@ -567,8 +666,21 @@ export class OnlineMatch extends EventTarget {
     cx.restore();
   }
 
+  /** 復活後的無敵光圈（閃爍的虛線圈；結束前 0.5 秒加快閃爍提醒） */
+  #drawShield(cx, x, y, r, col, t) {
+    cx.save();
+    cx.globalAlpha = 0.55 + 0.35 * Math.sin(t / 90);
+    cx.strokeStyle = col;
+    cx.lineWidth = 2.5;
+    cx.setLineDash([6, 5]);
+    cx.beginPath();
+    cx.arc(x, y, r, 0, Math.PI * 2);
+    cx.stroke();
+    cx.restore();
+  }
+
   /** 測試用：目前記錄的暫存狀態 */
-  _debug() { return { pendingBoss: this.#pendingBoss, pendingHits: new Map(this.#pendingHits), shots: this.#shots.length, queue: this.#shotQueue.length }; }
+  _debug() { return { down: this.#down, pendingBoss: this.#pendingBoss, pendingHits: new Map(this.#pendingHits), shots: this.#shots.length, queue: this.#shotQueue.length }; }
 }
 
 export const onlineMatch = new OnlineMatch();

@@ -7,7 +7,7 @@ import { ELITE, EL_COL } from "../enemy-config.js";
 import { blocked, burst, empty, mkEn, setup } from "./battle.js";
 import { CH, RC, RN, modW } from "./chips.js";
 import { elify } from "./elite.js";
-import { SV, UL, quit } from "./progress.js";
+import { STG, SV, UL, quit } from "./progress.js";
 import { spawnDummy } from "./ultimates.js";
 import { ALLWEAPON, WP } from "./weapons.js";
 import { mkIcon } from "../icons.js";
@@ -142,9 +142,9 @@ export function trBuild() {
   });
   sec("敵人");
   g = grid();
-  sep(g, "一般敵人");
-  enemyCatalog.all().forEach((d) =>
-    btn(g, "e" + d.typeId, d.color, d.name, () => {
+  sep(g, "術士");
+  enemyCatalog.all().forEach((d) => {
+    const eb = btn(g, "e" + d.typeId, d.color, d.name, () => {
       // 功能：在面前生成一隻（el 為 1 時是精英版）。
       const go = (el) => {
         const a = G.pl.aim;
@@ -160,8 +160,9 @@ export function trBuild() {
       };
       if (ELITE[d.typeId]) trPick(d.typeId, d.name, d.color, go);
       else go(0);
-    }),
-  );
+    });
+    eb.title = d.art ? `${d.name} · 術式「${d.art}」${d.legend ? "：" + d.legend.replace(/^[^：]*：/, "") : ""}` : d.name;
+  });
   sep(g, "Boss");
   bossCatalog.all().forEach((b) =>
     btn(g, "e" + b.typeId, b.color, b.name, () => {
@@ -177,7 +178,23 @@ export function trBuild() {
   );
   sep(g, "其他");
   btn(g, "e22", "#9aa0ab", "肉盾", spawnDummy);
-  sec("芯片");
+  sec("關卡");
+  g = grid();
+  sep(g, "點關卡 → 在你面前排出這關的主力術士（各一隻，不看波數）");
+  STG.forEach((s) => {
+    if (!s.foes) return;
+    btn(g, null, s.c, s.n, () => {
+      const a0 = G.pl.aim;
+      s.foes.forEach((name, k) => {
+        const d = enemyCatalog.byName(name), a = a0 + (k - (s.foes.length - 1) / 2) * 0.55;
+        let p = { x: G.pl.x + Math.cos(a) * 260, y: G.pl.y + Math.sin(a) * 260 };
+        if (blocked(p.x, p.y, 16)) p = empty(150, G.pl) || p;
+        G.en.push(mkEn(d.typeId, p.x, p.y));
+        burst(p.x, p.y, d.color, 10, 140, 2, 0.45);
+      });
+    }).title = `${s.n}：${s.foes.join("、")}`;
+  });
+  sec("琈");
   g = grid();
   CH.map((c, i) => i)
     .sort((a, b) => CH[b].r - CH[a].r || a - b)
@@ -217,10 +234,11 @@ export function trBuild() {
       actions = document.createElement("div"),
       hint = document.createElement("div"),
       hints = [
-        "點一下武器，就換掉你手上這把（彈藥無限）。亮起的是你現在拿的槍。",
-        "點一下就會在你面前生成敵人；有精英版的會先問你要普通還是精英。",
-        "所有芯片都能免費試用，不用擁有。點一下裝到手上這把槍，再點一次拆下（最多 2 枚）；只在訓練場生效，不會動到你的背包。",
-        "隨時切換無敵、無限彈藥或凍結敵人，專心觀察攻擊與芯片的效果。",
+        "點一下武器，就換掉你手上這把（彈藥無限）。有術式的槍可以用 Z/X/C… 施放術式，說明見大廳的「術式圖鑑」。",
+        "點一下就會在你面前生成術士；有精英版的會先問你要普通還是精英。滑鼠停在按鈕上可以看到它的術式。",
+        "點一個關卡，會把這關的主力術士各生成一隻，方便練習該關的組合。",
+        "所有琈都能免費試用，不用擁有。點一下裝到手上這把槍，再點一次拆下（最多 2 枚）；只在訓練場生效，不會動到你的背包。",
+        "隨時切換無敵、無限彈藥或凍結敵人，專心觀察攻擊與琈的效果。",
       ],
       mkBtn = (text, col, fn, cls) => {
         const b = document.createElement("button");
@@ -249,7 +267,7 @@ export function trBuild() {
       });
       hint.textContent = hints[k];
     };
-    ["武器", "敵人", "芯片", "控制"].forEach((n, i) => {
+    ["武器", "敵人", "關卡", "琈", "控制"].forEach((n, i) => {
       const b = mkBtn(n, "#22e6ff", () => show(i), "tr-tab");
       b.setAttribute("role", "tab");
       tg.append(b);
@@ -259,7 +277,7 @@ export function trBuild() {
       mkBtn("清除敵人", "#22e6ff", () => {
         G.en.length = 0;
       }),
-      mkBtn("離開訓練場", "#ff3d9a", () => quit(), "tr-exit"),
+      mkBtn("離開訓練場", "#ff51a5", () => quit(), "tr-exit"),
     );
     tb.append(G.trHd, tg, actions);
     el.prepend(tb, hint);
@@ -268,7 +286,7 @@ export function trBuild() {
         msg = document.createElement("span");
       tip.className = "tr-tip";
       msg.textContent =
-        "歡迎來到訓練場！這裡不會死亡、彈藥無限。① 到「敵人」叫出靶子　② 到「芯片」試裝看看　③ 玩夠了按右上「離開訓練場」。";
+        "歡迎來到訓練場！這裡不會死亡、彈藥無限。① 到「敵人」叫出靶子　② 到「琈」試裝看看　③ 玩夠了按右上「離開訓練場」。";
       tip.append(
         msg,
         mkBtn("知道了", "#3dff8f", () => {

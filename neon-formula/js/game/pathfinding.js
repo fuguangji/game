@@ -64,8 +64,23 @@ function vis(e, x, y) {
     ray(e.x - px, e.y - py, b, L) >= L - 4
   );
 }
-// 敵人尋路：有視線直接追，否則沿路徑場下降方向走
+/**
+ * 敵人尋路：有視線直接追，否則沿路徑場下降方向走。
+ * 這是每隻敵人每一幀都會呼叫的函式，最多要做 27 次射線檢測，所以結果快取約 0.1 秒：
+ *   - 有視線時只記「直接追」，之後每幀仍回傳當下的 a（追玩家的角度仍是即時的）；
+ *   - 沒視線時回傳快取的路徑角度。
+ * 各敵人的重算時間用全域計數錯開（NAV_PHASES 個相位），避免同一幀全部重算造成卡頓。
+ */
+const NAV_INTERVAL = 0.1, NAV_PHASES = 8;
+let navCount = 0;
 export function nav(e, a, d) {
+  if (e.nvT !== undefined && G.time < e.nvT) return e.nvDirect ? a : e.nvAng;
+  e.nvT = G.time + NAV_INTERVAL + (navCount++ % NAV_PHASES) * (NAV_INTERVAL / NAV_PHASES / 2);
+  e.nvAng = navCompute(e, a, d);
+  e.nvDirect = e.nvAng === a;
+  return e.nvAng;
+}
+function navCompute(e, a, d) {
   if (vis(e, G.pl.x, G.pl.y)) return a;
   let F = e.r >= 15 ? fdW : G.fd,
     ci = Math.floor(e.x / T),

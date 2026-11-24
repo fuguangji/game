@@ -99,6 +99,10 @@ export class BulletCatalog {
     { id: "GHOST_SHOT", speed: 320, damage: 14 }, // 精英瞬移敵人留下的殘影
     // 毒霧：命中施加劇毒（可疊 3 層）
     { id: "POISON_ORB", speed: 200, damage: 4, radius: 6, color: "#3dff67", lifetimeSeconds: 3.5, status: { name: "poison", duration: 5, stack: true } },
+    // 第二批術士：焚天（灼燒）、雷鳴（雷彈環）、封印（封住術式）
+    { id: "FIRE_BOLT", speed: 260, damage: 9, radius: 5, color: "#ff8a4d", status: { name: "burn", duration: 3 } },
+    { id: "STORM_PELLET", speed: 210, damage: 7, radius: 5, color: "#ffe14a" },
+    { id: "SEAL_TALISMAN", speed: 230, damage: 5, radius: 6, color: "#7fffe0", lifetimeSeconds: 3.5, status: { name: "seal", duration: 2 } },
     { id: "BOSS_ROCK", speed: 220, damage: 16, radius: 10, color: "#ffb040", lifetimeSeconds: 3, lifetimeScalesWithSpeedScale: true },
   ];
 

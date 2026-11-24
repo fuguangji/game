@@ -1,5 +1,5 @@
 /** ui/menu-lobby — 大廳、備戰、關卡選擇、結算與暫停畫面 */
-import { bossCatalog } from "../config/index.js";
+import { bossCatalog, enemyCatalog } from "../config/index.js";
 import { G } from "../core/game-state.js";
 import { KEYS, store } from "../core/save-store.js";
 import { platform } from "../core/platform.js";
@@ -85,7 +85,7 @@ export function xLobby(v) {
   const tipped = (btn, tip) => ((btn.title = tip), btn);
   two.append(
     tipped(xbt("x-btn", "教學模式", startTutorial), "重玩基礎操作教學"),
-    tipped(xbt("x-btn", "訓練場", startTrain), "自由試槍、試芯片，不會死亡"),
+    tipped(xbt("x-btn", "訓練場", startTrain), "自由試槍、試琈，不會死亡"),
     tipped(xbt("x-btn", "兌換碼", rdOpen), "輸入兌換碼領取獎勵"),
   );
   const foot = xh("x-foot");
@@ -246,7 +246,7 @@ export function xLoad(v) {
     );
   dt.append(sb);
   const m = (SV.mods[i] || []).filter((c) => CH[c] !== undefined && c >= 0);
-  dt.append(xh("x-h", "已裝芯片"));
+  dt.append(xh("x-h", "已裝琈"));
   dt.append(
     xh(
       "x-ds",
@@ -254,7 +254,7 @@ export function xLoad(v) {
         ? m
             .map((c) => `<span style="color:${RC[CH[c].r]}">${CH[c].n}</span>`)
             .join("、")
-        : "尚未安裝芯片",
+        : "尚未安裝琈",
     ),
   );
   const ac = xh("x-foot");
@@ -279,7 +279,7 @@ export function xLoad(v) {
       ac.append(xbt("x-btn blk", "移出出戰", () => xUnequip(i), G.LO.length < 2));
     }
     ac.append(
-      xbt("x-btn blk", "前往改裝芯片", () => {
+      xbt("x-btn blk", "前往改裝琈", () => {
         G.MWI = i;
         G.SLI = -1;
         G.wsNote = "";
@@ -319,7 +319,8 @@ export function xStage(v) {
     i = SV.sel;
   const dt = xh("x-pn x-dt");
   dt.style.setProperty("--a", s.c);
-  dt.innerHTML = `<div class="x-stn">${s.n}</div><div class="x-kv4"><span>目標<b>${s.g ? s.g + " 波" : "無盡"}</b></span><span>敵人血量<b>×${s.hm}</b></span><span>金幣加成<b>×${s.cm}</b></span><span>最佳紀錄<b>${SV.sb[i] ? SV.sb[i] + " 波" : "—"}</b></span></div>`;
+  const foes = (s.foes ?? []).map((n) => `<span class="x-fo"><i style="background:${enemyCatalog.byName(n).color}"></i>${n}</span>`).join("");
+  dt.innerHTML = `<div class="x-stn">${s.n}</div>${s.d ? `<div class="x-ds">${s.d}</div>` : ""}${foes ? `<div class="x-ds">主力術士：${foes}</div>` : ""}<div class="x-kv4"><span>目標<b>${s.g ? s.g + " 波" : "無盡"}</b></span><span>敵人血量<b>×${s.hm}</b></span><span>金幣加成<b>×${s.cm}</b></span><span>最佳紀錄<b>${SV.sb[i] ? SV.sb[i] + " 波" : "—"}</b></span></div>`;
   const bi = s.boss ?? i,
     b = s.g ? bossRows()[bi] : null;
   if (b) {
@@ -360,7 +361,7 @@ export function xResult(over) {
   }
   const nr = G.score >= G.best && G.score > 0,
     s = chipSum();
-  m.innerHTML = `<div class="x-rs${G.won ? "" : " lose"}"><h2>${G.won ? "通關成功" : "戰鬥結束"}${nr ? '<span class="nr">新紀錄</span>' : ""}</h2><div class="x-kv"><span>分數<b>${G.score}</b></span><span>抵達波數<b>${G.wave}</b></span><span>芯片<b>+${G.chp.length}</b></span><span>金幣<b style="color:${CC.coins}">+${G.coins}</b></span><span>碎片<b style="color:${CC.sh}">+${G.shd}</b></span><span>晶核<b style="color:${CC.co}">+${G.cor}</b></span></div>${s ? `<div class="x-chs">芯片 ${s.replace(/^（|）$/g, "")}</div>` : ""}<div class="x-two"><button class="x-btn" id="xrb">回大廳</button><button class="x-btn pri" id="xrg">再次出戰</button></div></div>`;
+  m.innerHTML = `<div class="x-rs${G.won ? "" : " lose"}"><h2>${G.won ? "通關成功" : "戰鬥結束"}${nr ? '<span class="nr">新紀錄</span>' : ""}</h2><div class="x-kv"><span>分數<b>${G.score}</b></span><span>抵達波數<b>${G.wave}</b></span><span>琈<b>+${G.chp.length}</b></span><span>金幣<b style="color:${CC.coins}">+${G.coins}</b></span><span>碎片<b style="color:${CC.sh}">+${G.shd}</b></span><span>晶核<b style="color:${CC.co}">+${G.cor}</b></span></div>${s ? `<div class="x-chs">琈 ${s.replace(/^（|）$/g, "")}</div>` : ""}<div class="x-two"><button class="x-btn" id="xrb">回大廳</button><button class="x-btn pri" id="xrg">再次出戰</button></div></div>`;
   $("xrb").onclick = () => m.classList.remove("on");
   $("xrg").onclick = () => {
     m.classList.remove("on");

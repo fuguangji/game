@@ -26,11 +26,11 @@ const PING_MS = 5000;
 
 const ROOM_CODE = /^[A-Za-z0-9]{4,8}$/;
 const MODES = new Set(["arena", "boss"]);
-const KNOWN = new Set(["authenticated", "error", "room", "combat", "move", "started", "shot", "eliminated", "end", "pong"]);
+const KNOWN = new Set(["authenticated", "error", "room", "combat", "move", "started", "shot", "eliminated", "respawned", "end", "pong"]);
 
 /** 玩法：協定名稱 → 顯示名稱。arena = 競爭（玩家對戰），boss = 合作（共享 Boss 血量） */
 export const ONLINE_MODES = Object.freeze({
-  arena: Object.freeze({ id: "arena", label: "競爭模式", short: "對戰", help: "玩家互相對戰，也能打場上的弱敵人得分；血量由伺服器決定，淘汰到剩最後一人（或時間到）分勝負。", minPlayers: 2 }),
+  arena: Object.freeze({ id: "arena", label: "競爭模式", short: "對戰", help: "玩家互相對戰，也能打場上的弱敵人得分；血量由伺服器決定，被打倒會在出生點復活，時間到以擊倒數分勝負。", minPlayers: 2 }),
   boss: Object.freeze({ id: "boss", label: "合作模式", short: "合作", help: "大家一起打同一隻 Boss，共用一條血量；各人的畫面各自模擬 Boss，血量與倒下的人由伺服器同步。", minPlayers: 1 }),
 });
 

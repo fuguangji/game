@@ -197,22 +197,50 @@ test("競爭模式：命中回報扣伺服器血量；距離、冷卻、單次�
   assert.equal(m.hit(a.player, "b", 40), false, "超過每秒傷害上限");
 });
 
-test("競爭模式：血量歸零淘汰；剩最後一人時結束，贏家是存活者", () => {
+test("競爭模式：血量歸零只是倒地，等 respawnMs 後滿血復活（短暫無敵）；對戰不會因此結束", () => {
   let now = 0;
   const { m, mk } = rooms({ now: () => now });
   const a = mk("a"), b = mk("b"), c = mk("c"); m.start(a.player);
-  for (const t of [1, 2]) { now += 5000; m.hit(a.player, "b", 40); now += 5000; m.hit(a.player, "b", 40); now += 5000; m.hit(a.player, "b", 40); if (t) break; }
-  assert.equal(b.player.alive, false);
+  for (let i = 0; i < 3; i++) { now += 5000; m.hit(a.player, "b", 40); }
+  assert.equal(b.player.alive, false, "血量歸零 → 倒地");
+  assert.equal(b.player.deaths, 1);
   assert.equal(c.last("eliminated").by, "a");
-  assert.equal(a.last("room").phase, "playing", "還有兩人存活，繼續");
-  now += 5000; m.hit(a.player, "c", 40); now += 5000; m.hit(a.player, "c", 40); now += 5000; m.hit(a.player, "c", 40);
-  const end = a.last("end");
-  assert.equal(end.result.winnerId, "a");
-  assert.equal(end.result.scores[0].kills, 2);
-  assert.equal(m.hit(a.player, "b", 10), false, "結束後不能再打");
+  assert.equal(c.last("eliminated").respawnAt, now + MATCH_RULES.respawnMs, "通知裡帶著復活時間");
+  assert.equal(m.hit(a.player, "b", 10), false, "倒地中不能再被打");
+  assert.equal(m.move(b.player, 0.5, 0.5), false, "倒地中不同步位置");
+  assert.equal(a.last("room").phase, "playing");
+  now += MATCH_RULES.respawnMs - 1; m.tick();
+  assert.equal(b.player.alive, false, "還沒到復活時間");
+  now += 1; m.tick();
+  assert.equal(b.player.alive, true, "時間到復活");
+  assert.equal(b.player.hp, MATCH_RULES.playerHp, "滿血");
+  assert.equal(c.last("respawned").id, "b", "所有人都收到復活通知");
+  assert.equal(c.last("respawned").hp, MATCH_RULES.playerHp);
+  assert.equal(c.last("respawned").invulnMs, MATCH_RULES.respawnInvulnMs, "帶著相對的無敵時間，用戶端不必對時鐘");
+  assert.equal(m.hit(a.player, "b", 10), false, "剛復活：無敵時間內打不到");
+  now += MATCH_RULES.respawnInvulnMs; a.player.hitBucket.tryRemove(0);
+  assert.equal(m.hit(a.player, "b", 10), true, "無敵結束後可以被打");
+  // 即使把兩個對手都打倒，只要還有人在房間內，對戰就繼續
+  for (let i = 0; i < 3; i++) { now += 5000; m.hit(a.player, "c", 40); }
+  assert.equal(c.player.alive, false);
+  assert.equal(a.last("room").phase, "playing", "不會因為全部倒地就結束");
 });
 
-test("競爭模式：打弱敵人得分；時間到以存活與分數排名；弱敵人會重生", () => {
+test("競爭模式：時間到才結算，依擊倒數排名（不是存活優先）；結算顯示倒地次數", () => {
+  let now = 0;
+  const { m, mk } = rooms({ now: () => now });
+  const a = mk("a"), b = mk("b"); m.start(a.player);
+  for (let i = 0; i < 3; i++) { now += 5000; m.hit(a.player, "b", 40); }
+  now += 5000; m.hit(b.player, "a", 40); // b 復活前不能打
+  assert.equal(a.player.hp, MATCH_RULES.playerHp, "倒地中的 b 打不到人");
+  now += MATCH_RULES.arenaTimeLimitMs; m.tick();
+  const end = a.last("end");
+  assert.equal(end.result.winnerId, "a");
+  assert.equal(end.result.scores[0].kills, 1);
+  assert.equal(end.result.scores.find((x) => x.id === "b").deaths, 1);
+});
+
+test("競爭模式：打弱敵人得分；時間到以擊倒數與分數排名；弱敵人會重生", () => {
   let now = 0;
   const { m, mk } = rooms({ now: () => now });
   const a = mk("a"), b = mk("b"); m.start(a.player);
@@ -379,6 +407,7 @@ test("結算中斷線也保留位置：重連後看得到結算；房主逾時�
   m.start(a.player);
   a.player.x = b.player.x = 0.5; a.player.y = b.player.y = 0.5;
   for (let i = 0; i < 6; i++) { clock.t += 1000; m.hit(a.player, "b", 40); }
+  clock.t += MATCH_RULES.arenaTimeLimitMs; m.tick(); // 競爭模式不因倒地而結束：時間到才結算
   assert.equal(a.last("end").result.winnerId, "a");
   m.disconnect(a.player); // 房主在結算畫面斷線
   clock.t += MATCH_RULES.reconnectGraceMs + 1;
@@ -395,7 +424,7 @@ test("ping 的回應由連線層處理；房間規則層的 tick 對沒有人斷
   assert.equal(a.inbox.length, before);
 });
 
-test("競爭模式：房主和其他玩家一樣會被命中、扣血、被淘汰；房主也能命中別人", () => {
+test("競爭模式：房主和其他玩家一樣會被命中、扣血、倒地後復活；房主也能命中別人", () => {
   let clock = 1_000_000;
   const m = new RoomManager({ now: () => clock });
   const host = connect(m, "host"), guest = connect(m, "guest");
@@ -409,9 +438,12 @@ test("競爭模式：房主和其他玩家一樣會被命中、扣血、被淘�
   assert.equal(host.last("combat").players.find((p) => p.id === "host").hp, MATCH_RULES.playerHp - 10, "房主收到自己的新血量");
   assert.equal(m.hit(host.player, "guest", 10), true, "房主打訪客");
   assert.equal(guest.player.hp, MATCH_RULES.playerHp - 10);
-  // 打到房主血量歸零 → 淘汰、對戰結束、訪客獲勝
+  // 打到房主血量歸零 → 倒地；時間到時訪客擊倒數較多而獲勝
   for (let i = 0; i < 6 && host.player.alive; i++) { clock += 2000; m.hit(guest.player, "host", MATCH_RULES.maxHitDamage); }
   assert.equal(host.player.alive, false);
+  clock += MATCH_RULES.respawnMs; m.tick();
+  assert.equal(host.player.alive, true, "房主復活了");
+  clock += MATCH_RULES.arenaTimeLimitMs; m.tick();
   assert.equal(host.last("end")?.result.winnerId, "guest");
 });
 
@@ -426,10 +458,13 @@ test("競爭模式：房主重置後再開一場，所有人的血量與存活�
   m.hit(guest.player, "host", 30);
   assert.equal(host.player.hp, MATCH_RULES.playerHp - 30);
   assert.equal(m.reset(host.player), false, "對戰中不能重置");
-  // 結束這一場：把訪客打到淘汰
+  // 結束這一場：把訪客打到倒地，再等時間到結算
   for (let i = 0; i < 8 && guest.player.alive; i++) { clock += 2000; m.hit(host.player, "guest", MATCH_RULES.maxHitDamage); }
   assert.equal(guest.player.alive, false);
+  clock += MATCH_RULES.arenaTimeLimitMs; m.tick();
   assert.equal(m.reset(host.player), true);
+  assert.equal(guest.player.alive, true, "重置後倒地狀態也清掉");
+  assert.equal(guest.player.deaths, 0);
   assert.equal(host.player.hp, MATCH_RULES.playerHp);
   assert.equal(guest.player.hp, MATCH_RULES.playerHp);
   assert.equal(m.start(host.player).ok, true, "可以再開一場");

@@ -1,4 +1,4 @@
-/** game/chip-effects — 芯片觸發效果：命中、持續、連鎖、重力井、充能 */
+/** game/chip-effects — 琈觸發效果：命中、持續、連鎖、重力井、充能 */
 import { G } from "../core/game-state.js";
 import { TAU, cx } from "../core/viewport.js";
 import { burst } from "./battle.js";

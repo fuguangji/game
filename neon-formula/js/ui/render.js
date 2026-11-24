@@ -22,7 +22,7 @@ import { drawBars, drawLast, drawSlots } from "./hud.js";
 import { XS, xResult } from "./menu.js";
 import { bossCatalog, telegraphDurationOf, telegraphRadiusOf, usesLineTelegraph } from "../config/index.js";
 import { settings } from "../core/settings-store.js";
-import { profile } from "../core/render-profile.js";
+import { beginGlowFrame, profile } from "../core/render-profile.js";
 import { drawRoleAura, skinRenderer } from "../profile/appearance.js";
 import { accountService } from "../account/index.js";
 import { drawStatusAuras } from "../game/status-effects.js";
@@ -103,6 +103,7 @@ function wallSprite(v, i, j, scale) {
 
 // 繪製整個場景（地圖、物件、特效、HUD）
 export function render() {
+  beginGlowFrame(); // 重置本幀的發光預算
   cx.setTransform(G.DPR, 0, 0, G.DPR, 0, 0);
   cx.fillStyle = "#7fa9c4"; // 冰霧：場地外是淡藍霧色
   cx.fillRect(0, 0, G.W, G.H);
@@ -118,7 +119,7 @@ export function render() {
     -(G.camx + ox) * G.DPR * G.S,
     -(G.camy + oy) * G.DPR * G.S,
   );
-  cx.fillStyle = "#34607d"; // 場地地面：偏亮的冰藍灰，霓虹色在上面仍然清楚
+  cx.fillStyle = "#1c3850"; // 場地地面：深冰藍。刻意偏暗：所有物體顏色與它的對比 ≥ 3:1（WCAG 非文字對比）
   cx.fillRect(0, 0, MW, MW);
   if (G.bti > 0.01) {
     cx.globalAlpha = G.bti * 0.12;
@@ -821,7 +822,7 @@ export function render() {
       const u = ultT();
       if (u) {
         cx.setLineDash([6, 5]);
-        cx.strokeStyle = "#ff4d4d";
+        cx.strokeStyle = "#ff5c5c";
         cx.globalAlpha = 0.9;
         cx.beginPath();
         cx.arc(u.x, u.y, u.r + 12 + Math.sin(G.time * 8) * 2, 0, TAU);
@@ -1311,7 +1312,7 @@ export function hud() {
     cx.fillText("WAVE " + G.wave, G.W / 2, G.H * 0.25);
     if (G.en.some(isB)) {
       cx.font = `bold ${18 * u}px ui-monospace,monospace`;
-      cx.fillStyle = "#ff4d4d";
+      cx.fillStyle = "#ff5c5c";
       cx.fillText(
         "BOSS: " + (bossCatalog.findByType(G.en.find(isB).t)?.name || "肉盾"),
         G.W / 2,

@@ -5,7 +5,7 @@ await import(path.join(root, "main.js"));
 const X = {};
 for (const f of fs.readdirSync(root, { recursive: true }).filter((f) => f.endsWith(".js"))) Object.assign(X, await import(path.join(root, f)));
 let fails = 0;
-for (const tab of ["h", "b", "i", "k", "m", "c", "a"]) {
+for (const tab of ["h", "b", "i", "k", "m", "c", "s", "a"]) {
   try { X.xGo(tab); console.log("✓ 分頁", tab, "渲染成功"); } catch (e) { fails++; console.log("✗ 分頁", tab, e.message, "\n   ", e.stack.split("\n")[1]); }
 }
 try { X.showOv(1); X.showOv(0); console.log("✓ 結算畫面"); } catch (e) { fails++; console.log("✗ 結算", e.message); }

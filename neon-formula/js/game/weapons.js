@@ -215,7 +215,7 @@ class WeaponCatalog {
     },
     {
       name: "泱懸伏鏢",
-      color: "#501aa7",
+      color: "#a981eb",
       projectilesPerShot: 2,
       spreadAngle: 0.1,
       damage: 17,

@@ -58,7 +58,7 @@ export const STATUS = Object.freeze({
     speedMul: (n) => 2,
   },
   burn: {
-    label: "灼燒", color: "#ff4d4d", icon: "fire", defaultDuration: 3, maxStacks: 3,
+    label: "灼燒", color: "#ff5c5c", icon: "fire", defaultDuration: 3, maxStacks: 3,
     /** 每 0.5 秒扣血，層數越多越痛；用安靜扣血，不會每次都震動閃紅 */
     onTick(p, s, dt, api) {
       s.acc += dt;
@@ -73,6 +73,11 @@ export const STATUS = Object.freeze({
   soulseal: {
     label: "靈魂熔斷", color: "#c070ff", icon: "slow", defaultDuration: 4,
     blocks: ["skill", "attack", "move"], immuneTo: "sealImmune", speedMul: () => 0,
+  },
+  /** 競爭模式倒地：復活前不能移動、攻擊、施放術式（由 online-match.js 施加與解除，不會自己到期） */
+  downed: {
+    label: "倒地", color: "#ff4d6a", icon: "slow", defaultDuration: 3600,
+    blocks: ["skill", "attack", "move"], speedMul: () => 0,
   },
   sealImmune: { label: "熔斷無效", color: "#9fe8ff", icon: "shield", defaultDuration: 60 },
   heated: {

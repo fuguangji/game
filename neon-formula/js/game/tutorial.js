@@ -263,7 +263,7 @@ export class TutorialController {
     this.#skipBtn = mk("跳過此步 (N)", () => this.advance());
     this.#exitBtn = mk("離開教學 (X)", () => this.exit());
     this.#startBtn = mk("開始戰鬥 (Enter)", () => this.toBattle());
-    this.#guideBtn = mk("繼續：商店與芯片導覽", () => this.#startShopGuide());
+    this.#guideBtn = mk("繼續：商店與琈導覽", () => this.#startShopGuide());
     document.body.append(box);
     this.#box = box;
 
@@ -284,7 +284,7 @@ export class TutorialController {
     this.#guideBtn.style.display = this.#active && this.#done ? "block" : "none";
   }
 
-  /** 戰鬥教學結束後，回到選單並開始「商店與芯片」互動導覽（要真的買一次、裝一次） */
+  /** 戰鬥教學結束後，回到選單並開始「商店與琈」互動導覽（要真的買一次、裝一次） */
   #startShopGuide() {
     if (!this.#active || !this.#done) return;
     this.#markDone();
@@ -315,7 +315,7 @@ export class TutorialController {
     cx.save();
     cx.font = 13 * u + "px " + TUTORIAL_FONT;
     const body = this.#done
-      ? "你已學會基本戰鬥！接著點「繼續：商店與芯片導覽」，我們會帶你實際買一包芯片並裝到槍上（約 1 分鐘）；也可以直接開始正式戰鬥。"
+      ? "你已學會基本戰鬥！接著點「繼續：商店與琈導覽」，我們會帶你實際買一包琈並裝到槍上（約 1 分鐘）；也可以直接開始正式戰鬥。"
       : step.text;
     const lines = this.#wrap(body, w - 24 * u);
     cx.font = 12 * u + "px " + TUTORIAL_FONT;

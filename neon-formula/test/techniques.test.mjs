@@ -145,7 +145,7 @@ test("規則：霜雪風域讓場內敵人看不見你，且幾乎無法傷到�
 
 test("敵人效果：熔斷的敵人不會開火、靈魂熔斷不能移動；Boss 免疫靈魂熔斷", () => {
   const p = scene("青羽鎩");
-  const e = X.mkEn(X.enemyCatalog.byName("毒霧").typeId, p.x + 200, p.y); e.hp = e.mhp = 1e5; G.en.push(e);
+  const e = X.mkEn(X.enemyCatalog.byName("瘴癘術士").typeId, p.x + 200, p.y); e.hp = e.mhp = 1e5; G.en.push(e);
   X.applyEnemyFx(e, "seal", { duration: 5 });
   G.bl.length = 0; X.fire(e);
   assert.equal(G.bl.length, 0, "熔斷中不開火");

@@ -54,6 +54,21 @@ export function refreshProfile() {
 export function onScaleChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 /**
+ * 每幀「帶發光」的繪製次數上限。每一次 shadowBlur > 0 的填色／描邊都要另外做一次模糊，
+ * 敵人與子彈很多時（後期關卡）會成為最大的繪圖成本；超過預算的後面幾個物件改成不發光，
+ * 畫面上看起來只是遠處或較晚繪製的少數子彈少了光暈，但幀時間不再隨物件數線性暴增。
+ * 平常畫面（遠低於預算）完全不受影響。
+ */
+export const GLOW_BUDGET = 60;
+let glowUsed = 0;
+/** 每幀繪圖開始時呼叫：重置預算，並回傳上一幀用掉幾次（除錯與測試用） */
+export function beginGlowFrame() {
+  const used = glowUsed;
+  glowUsed = 0;
+  return used;
+}
+
+/**
  * 把 ctx.shadowBlur 改成「寫入時乘上 profile.glow」。
  * 讀取時還原成原本的值，所以 `const b0 = cx.shadowBlur; …; cx.shadowBlur = b0` 這類寫法仍然正確。
  */
@@ -65,7 +80,11 @@ export function installGlowControl(ctx) {
   Object.defineProperty(ctx, "shadowBlur", {
     configurable: true,
     get() { return profile.glow > 0 ? desc.get.call(this) / profile.glow : raw; },
-    set(v) { raw = v; desc.set.call(this, v * profile.glow); },
+    set(v) {
+      raw = v;
+      if (v > 0 && profile.glow > 0 && ++glowUsed > GLOW_BUDGET) { desc.set.call(this, 0); return; } // 超過本幀預算：不發光
+      desc.set.call(this, v * profile.glow);
+    },
   });
   return true;
 }

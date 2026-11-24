@@ -33,7 +33,7 @@ export const ENEMY_FX = Object.freeze({
   shock: { label: "麻痺", color: "#ffd27a", defaultDuration: 1.5, bossDurationMul: 0.5 ,blocks:["attack"]
   },
   burn: {
-    label: "灼燒", color: "#ff4d4d", defaultDuration: 3, maxStacks: 3,
+    label: "灼燒", color: "#ff5c5c", defaultDuration: 3, maxStacks: 3,
     onTick(e, s, dt, api) {
       s.acc += dt;
       while (s.acc >= 0.5) { s.acc -= 0.5; api.damage(e, 3 * s.n); }

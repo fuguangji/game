@@ -55,8 +55,8 @@
 | `js/game/boss-telegraph.js` | 138 | Boss 攻擊預警（直線、圓圈、扇形、光束、地磚）的計算與繪製 |
 | `js/game/boss-visuals.js` | 391 | Boss 登場、死亡、光環、氛圍等視覺效果與繪製 |
 | `js/game/boss.js` | 44 | Boss 與特效 |
-| `js/game/chip-effects.js` | 234 | 芯片觸發效果：命中、持續、連鎖、重力井、充能 |
-| `js/game/chips.js` | 562 | 芯片資料與改裝運算 |
+| `js/game/chip-effects.js` | 234 | 琈觸發效果：命中、持續、連鎖、重力井、充能 |
+| `js/game/chips.js` | 562 | 琈資料與改裝運算 |
 | `js/game/elite.js` | 47 | 精英怪詞綴與數值 |
 | `js/game/enemy-ai.js` | 691 | 敵人 AI：開火與每幀行為 |
 | `js/game/enemy-death.js` | 154 | 敵人死亡：得分、掉落、分裂與特效 |
@@ -90,13 +90,14 @@
 | `js/ui/account.js` | 54 | 個人檔案頁面（遊戲端接合）：把遊戲的資料與動作包成 ProfileBridge，交給 ProfilePage 顯示 |
 | `js/ui/aim.js` | 477 | 瞄準線與彈道預測 |
 | `js/ui/hud.js` | 684 | 補給站、血條彈藥條、瞄準輔助 HUD |
-| `js/ui/menu-bag.js` | 334 | 背包分頁：芯片改裝、裝備與庫存 |
+| `js/ui/menu-bag.js` | 334 | 背包分頁：琈改裝、裝備與庫存 |
+| `js/ui/menu-techdex.js` | 120 | 術式圖鑑分頁：術式武器的技能與術式場、術士施放的術式（內容由註冊表自動產生） |
 | `js/ui/menu-codex.js` | 295 | 圖鑑分頁：敵人與道具介紹、敵人比較 |
 | `js/ui/menu-lobby.js` | 358 | 大廳、備戰、關卡選擇、結算與暫停畫面 |
-| `js/ui/menu-shop.js` | 242 | 商城分頁：武器、角色、芯片與升級的購買 |
+| `js/ui/menu-shop.js` | 242 | 商城分頁：武器、角色、琈與升級的購買 |
 | `js/ui/menu.js` | 252 | 主頁、備戰、背包、關卡、商城、圖鑑 |
 | `js/ui/render.js` | 1327 | 場景繪製與主頁／結算顯示 |
-| `js/ui/workshop.js` | 319 | 芯片工坊與訓練場改裝 |
+| `js/ui/workshop.js` | 319 | 琈工坊與訓練場改裝 |
 
 ## 敵人、子彈、Boss 設定（`js/config/`）
 
@@ -234,10 +235,10 @@ node --expose-internals tools/check-undefined.cjs js       # 用到卻沒宣告�
 |---|---|
 | `js/ui/feedback.js` | `toast()` 非阻擋提示、`confirmDialog()` 取代 `window.confirm` |
 | `js/ui/coach.js` | `Coach`：聚光燈導覽引擎（步驟可用條件自動前進、可跳過、Esc 離開） |
-| `js/ui/shop-guide.js` | 商店與芯片導覽的 11 個步驟、新手補給、大廳「下一步建議」 |
+| `js/ui/shop-guide.js` | 商店與琈導覽的 11 個步驟、新手補給、大廳「下一步建議」 |
 | `css/ui-kit.css` | 上述元件、訓練場面板、雲端帳號畫面的樣式 |
 
-- 導覽靠 `data-coach="…"` 屬性找目標（商城、背包、芯片包卡片等），重繪後每幀重新定位。
+- 導覽靠 `data-coach="…"` 屬性找目標（商城、背包、琈包卡片等），重繪後每幀重新定位。
 - 新增存檔鍵：`shopGuideDone`、`starterGift`（新手補給只送一次）、`trainingTip`。
 
 ## 主迴圈、平台與輸入（效能與手機／電腦分離）
@@ -297,7 +298,7 @@ node --expose-internals tools/check-undefined.cjs js       # 用到卻沒宣告�
 
 - 關卡定義在 `game/progress.js` 的 `STG`；**無盡深淵必須是最後一個（`g: 0`）**。新增關卡請插在它前面，並把 `SAVE_STAGE_LAYOUT` 加 1、在 `migrateSave()` 補上舊存檔的搬移規則（目前 v2：無盡深淵從第 8 個變成最後一個，舊存檔的無盡最佳波數與選取關卡會自動搬過去，本機存檔與雲端存檔載入時都會執行）。
 - 關卡解鎖是線性的（`SV.clr[i-1]`），所以無盡模式不能放在新關卡後面（它永遠不會「通關」）。
-- 特殊地形的出現機率寫在 `game/tiles.js` 各方塊的 `density(stage, index)`，`index` 是 `STG` 的索引。目前：冰封港灣（冰面）、毒蜂巢穴（毒氣）、熔岩熔爐／終焉黎明（岩漿）、雷暴平原／棱鏡迴廊（磁化地板）、各關零星的治療泉與炸藥桶。
+- 每關欄位：`n` 名稱、`d` 簡介、`g` 目標波數（0 = 無盡）、`hm`／`cm` 血量與金幣倍率、`dn` 牆密度、`c` 代表色、`foes` 主力術士（名稱，生成權重 ×3，其餘已解鎖的術士仍會出現）、`terrain` 特殊地形（方塊名稱 → 每格機率）、`boss` 指定 Boss。內建方塊的機率都寫在 `STG[i].terrain`；自訂方塊也可以在 `tiles.js` 用 `density(stage, index)`，關卡表的 `terrain` 優先。
 - 地圖生成後會做一次洪水填色（`world-helpers.js` 的 `openSealedPockets`）：被打不破的外牆圍住、走不到的空地會補成可打破的牆，避免敵人或補給刷在孤島裡。
 
 ## 帳號登入頁網址
@@ -333,3 +334,13 @@ node --expose-internals tools/check-undefined.cjs js       # 用到卻沒宣告�
 5. **為什麼不把登入資訊另外寫進 Cookie**：Cookie 會隨每個請求送往 `fuguangji.github.io`（靜態主機根本不需要它），瀏覽器端 JS 寫的 Cookie 也不能設 `HttpOnly`，防不了 XSS；同一個網域下其他專案頁也讀得到。Firebase 的持久化已經是同源共用的瀏覽器儲存，Token 不放進 Cookie 反而比較安全。真正的 `HttpOnly` Cookie 必須由伺服器（Render）設定，但 GitHub Pages 與 Render 是不同網站，屬於第三方 Cookie，Safari／Firefox 會擋，不可靠。
 6. 舊的遊戲內註冊／登入方法（`AccountService.signUp / logIn`）還在，給測試與需要內嵌登入的情境用，畫面不會呼叫。
 - 測試：`test/login-flow.test.mjs`（共用登入的跨頁行為、金鑰設定／解鎖、導向與提示標記）。
+
+## 效能：本輪的三項改動（可用 `node --cpu-prof` 重現）
+
+| 位置 | 改法 | 擁擠場景（約 145 隻敵人）的效果 |
+|---|---|---|
+| `game/simulation.js` `separateEnemies()` | 敵人互推由「每一對都比」O(n²) 改成依 x 排序後掃描，並先用平方距離篩選才判斷 Boss | 模擬每幀約 3.9 → 1.8 ms |
+| `game/pathfinding.js` `nav()` | 導航結果快取 0.1 秒，各敵人錯開重算（有視線時仍回傳即時的追擊角度） | 再降約 20% |
+| `core/render-profile.js` `GLOW_BUDGET` | 每幀帶發光的繪製超過 60 次後，後面的改成不發光 | 瀏覽器（軟體渲染）擁擠場景約 26 → 19 ms；關掉所有發光約 17 ms，解析度比例則幾乎沒影響 |
+
+量測方式：`test/performance.test.mjs` 驗證行為不變；時間數字來自本機 Node 與無 GPU 的 headless Chromium，只適合看相對差異，實機請用設定頁的「顯示效能資訊」確認。

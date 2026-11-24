@@ -1,4 +1,4 @@
-/** ui/menu-bag — 背包分頁：芯片改裝、裝備與庫存 */
+/** ui/menu-bag — 背包分頁：琈改裝、裝備與庫存 */
 import { G } from "../core/game-state.js";
 import { bossCatalog } from "../config/index.js";
 import { CH, RC, RN, chipApply, chipAvail, chipWhere } from "../game/chips.js";
@@ -69,7 +69,7 @@ export function xEmb() {
   return `<svg class="x-emb" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g}</svg>`;
 }
 
-/* ---------- 背包（芯片改裝與庫存） ---------- */
+/* ---------- 背包（琈改裝與庫存） ---------- */
 export function xBag(v) {
   const own = SV.own,
     has = (c) => c !== undefined && c >= 0 && CH[c] !== undefined,
@@ -87,7 +87,7 @@ export function xBag(v) {
   }
   const L = xh("x-sc");
   L.dataset.sc = "l";
-  L.append(xh("x-h", "改裝台<small>選槍，選槽位，再點右側芯片</small>"));
+  L.append(xh("x-h", "改裝台<small>選槍，選槽位，再點右側琈</small>"));
   const wl = xh("x-wrap");
   for (const i of own) {
     const mm = gm(i),
@@ -140,7 +140,7 @@ export function xBag(v) {
       d.append(
         xh(
           "x-tx",
-          `<b>槽位 ${k + 1}</b><small>${k === G.SLI ? "請點右側芯片安裝到這裡" : "空槽，點此選取"}</small>`,
+          `<b>槽位 ${k + 1}</b><small>${k === G.SLI ? "請點右側琈安裝到這裡" : "空槽，點此選取"}</small>`,
         ),
       );
     d.onclick = () => {
@@ -213,7 +213,7 @@ export function xBag(v) {
   R.append(
     xh(
       "x-h",
-      `芯片庫存<small>${xChipTotal()} 枚 · 圖鑑 ${owned.length}/${CH.length}</small>`,
+      `琈庫存<small>${xChipTotal()} 枚 · 圖鑑 ${owned.length}/${CH.length}</small>`,
     ),
   );
   const fl = xh("x-flt");
@@ -234,16 +234,16 @@ export function xBag(v) {
   if (!owned.length) {
     const e = xh(
       "x-empty",
-      "還沒有芯片。擊敗 Boss 會掉落芯片，也能用晶核到商城開芯片包。",
+      "還沒有琈。擊敗 Boss 會掉落琈，也能用晶核到商城開琈包。",
     );
     e.append(
-      xbt("x-btn pri", "前往芯片包", () => {
+      xbt("x-btn pri", "前往琈包", () => {
         XS.sh = "pk";
         xGo("m");
       }),
     );
     R.append(e);
-  } else if (!ids.length) R.append(xh("x-empty", "這個稀有度還沒有芯片"));
+  } else if (!ids.length) R.append(xh("x-empty", "這個稀有度還沒有琈"));
   else {
     const g = xh("x-lst");
     for (const i of ids) {

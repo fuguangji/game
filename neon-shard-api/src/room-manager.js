@@ -4,7 +4,8 @@
  *
  * 兩種玩法（協定裡的 mode 名稱沿用 arena / boss）：
  *   arena = 競爭模式：玩家互相對戰（PvP），也可以打場上的弱敵人得分。血量由「伺服器」決定，
- *           一個人被打到 0 就淘汰；剩最後一人、或時間到時以分數排名。
+ *           一個人被打到 0 就「倒地」，等 respawnMs 後在出生點滿血復活（短暫無敵）；
+ *           不會被淘汰，時間到（arenaTimeLimitMs）才結算，依擊倒數與分數排名。
  *   boss  = 合作模式：大家打同一個 Boss，共用一條血量。各人的畫面各自模擬 Boss 行為，
  *           只有「Boss 血量」與「玩家是否倒下」透過伺服器共享。
  *
@@ -24,7 +25,11 @@ export const MATCH_RULES = Object.freeze({
   playerHp: 100,
   /** 合作模式 Boss 的共用血量（伺服器單位；各端回報的是「Boss 最大血量的千分比」） */
   bossPool: 1000,
-  /** 競爭模式時間上限（毫秒），時間到以分數排名 */
+  /** 競爭模式倒地後多久復活（毫秒） */
+  respawnMs: 3000,
+  /** 復活後的無敵時間（毫秒）：避免剛復活就被補刀 */
+  respawnInvulnMs: 2000,
+  /** 競爭模式時間上限（毫秒），時間到以擊倒數與分數排名 */
   arenaTimeLimitMs: 150_000,
   /** 開始對戰所需的最少人數 */
   minPlayers: Object.freeze({ arena: 2, boss: 1 }),
@@ -58,7 +63,11 @@ const SPAWNS = [[0.2, 0.2], [0.8, 0.8], [0.8, 0.2], [0.2, 0.8]];
 const MOB_SPAWNS = [[0.22, 0.28], [0.75, 0.62], [0.66, 0.25]];
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
-const publicPlayer = ({ id, name, x, y, hp, kills, score, alive, connected }) => ({ id, name, x, y, hp, kills, score, alive, connected: connected !== false });
+const publicPlayer = ({ id, name, x, y, hp, kills, deaths, score, alive, connected, respawnAt, invulnUntil }) => ({
+  id, name, x, y, hp, kills, deaths: deaths ?? 0, score, alive, connected: connected !== false,
+  ...(alive === false && respawnAt ? { respawnAt } : {}),
+  ...(invulnUntil ? { invulnUntil } : {}),
+});
 const publicMob = ({ id, x, y, hp }) => ({ id, x, y, hp });
 
 function freshMobs() {
@@ -106,7 +115,7 @@ export class RoomManager {
   createPlayer({ id, name, send, close = () => {} }) {
     const bucket = ({ capacity, perSecond }) => new TokenBucket({ capacity, refillPerSecond: perSecond, now: this.#now });
     return {
-      id, name: String(name).slice(0, 20), send, close, x: 0.5, y: 0.5, hp: MATCH_RULES.playerHp, kills: 0, score: 0, alive: true,
+      id, name: String(name).slice(0, 20), send, close, x: 0.5, y: 0.5, hp: MATCH_RULES.playerHp, kills: 0, deaths: 0, score: 0, alive: true, respawnAt: 0, invulnUntil: 0,
       lastAttack: 0, lastShot: 0, room: null, connected: true, droppedAt: 0,
       hitBucket: bucket(MATCH_RULES.hitBudget),
       bossBucket: bucket(MATCH_RULES.bossBudget),
@@ -132,7 +141,7 @@ export class RoomManager {
     if (sameUser && sameUser !== player) { // 以最新的連線為準，舊連線被請出；沿用舊連線的對戰狀態
       room.players.delete(player.id);
       sameUser.room = null;
-      Object.assign(player, { hp: sameUser.hp, kills: sameUser.kills, score: sameUser.score, alive: sameUser.alive, x: sameUser.x, y: sameUser.y });
+      Object.assign(player, { hp: sameUser.hp, kills: sameUser.kills, deaths: sameUser.deaths, score: sameUser.score, alive: sameUser.alive, respawnAt: sameUser.respawnAt, invulnUntil: sameUser.invulnUntil, x: sameUser.x, y: sameUser.y });
       sameUser.close(4409, "signed in elsewhere");
     }
     player.room = room;
@@ -194,7 +203,7 @@ export class RoomManager {
     let i = 0;
     for (const p of room.players.values()) {
       const [x, y] = SPAWNS[i++ % SPAWNS.length];
-      Object.assign(p, { x, y, hp: MATCH_RULES.playerHp, kills: 0, score: 0, alive: true });
+      Object.assign(p, { x, y, hp: MATCH_RULES.playerHp, kills: 0, deaths: 0, score: 0, alive: true, respawnAt: 0, invulnUntil: 0 });
       spawns[p.id] = { x, y };
     }
     room.spawns = spawns;
@@ -213,7 +222,7 @@ export class RoomManager {
     room.result = null;
     room.bossHp = MATCH_RULES.bossPool;
     room.mobs = freshMobs();
-    for (const p of room.players.values()) Object.assign(p, { hp: MATCH_RULES.playerHp, kills: 0, score: 0, alive: true });
+    for (const p of room.players.values()) Object.assign(p, { hp: MATCH_RULES.playerHp, kills: 0, deaths: 0, score: 0, alive: true, respawnAt: 0, invulnUntil: 0 });
     broadcast(room, snapshot(room));
     return true;
   }
@@ -221,7 +230,7 @@ export class RoomManager {
   move(player, x, y, hpRatio) {
     const room = player.room;
     if (!room || !Number.isFinite(x) || !Number.isFinite(y)) return false;
-    if (room.phase === "playing" && !player.alive) return false; // 淘汰的玩家不再同步位置
+    if (room.phase === "playing" && !player.alive) return false; // 倒地中（等復活）的玩家不再同步位置
     player.x = clamp01(x);
     player.y = clamp01(y);
     // 合作模式的血量由各端自己回報（只用於隊友血條顯示）；競爭模式血量以伺服器為準，忽略回報值
@@ -256,6 +265,7 @@ export class RoomManager {
     const mob = room.mobs.find((m) => m.id === target);
     const victim = mob ? null : room.players.get(target);
     if (mob ? mob.hp <= 0 : !victim?.alive) return false;
+    if (victim && victim.invulnUntil > this.#now()) return false; // 剛復活的無敵時間
     const subject = mob ?? victim;
     if (Math.hypot(subject.x - player.x, subject.y - player.y) > MATCH_RULES.hitRange) return false;
     const amount = Math.min(MATCH_RULES.maxHitDamage, dmg);
@@ -267,13 +277,14 @@ export class RoomManager {
       victim.hp = Math.max(0, victim.hp - amount);
       if (victim.hp === 0) {
         victim.alive = false;
+        victim.deaths += 1;
+        victim.respawnAt = this.#now() + MATCH_RULES.respawnMs; // 競爭模式不淘汰：倒地後由 tick() 負責復活
         player.kills += 1;
         player.score += MATCH_RULES.scorePerKill;
-        broadcast(room, { type: "eliminated", id: victim.id, by: player.id });
+        broadcast(room, { type: "eliminated", id: victim.id, by: player.id, respawnMs: MATCH_RULES.respawnMs, respawnAt: victim.respawnAt });
       }
     }
     broadcast(room, combatMessage(room, { by: player.id, target }));
-    if (victim && !victim.alive) this.#checkEnd(room);
     return true;
   }
 
@@ -333,6 +344,9 @@ export class RoomManager {
     for (const room of this.#rooms.values()) {
       if (room.phase !== "playing" || room.mode !== "arena") continue;
       let changed = false;
+      for (const p of room.players.values()) {
+        if (!p.alive && p.respawnAt && t >= p.respawnAt) { this.#respawn(room, p, t); changed = true; }
+      }
       for (const mob of room.mobs) {
         if (mob.hp <= 0 && mob.respawnAt && t >= mob.respawnAt) { mob.hp = MATCH_RULES.mobHp; mob.respawnAt = 0; changed = true; }
       }
@@ -341,21 +355,33 @@ export class RoomManager {
     }
   }
 
+  /** 競爭模式復活：滿血、回到離其他存活玩家最遠的出生點、短暫無敵，並通知所有人 */
+  #respawn(room, player, t) {
+    const others = [...room.players.values()].filter((o) => o !== player && o.alive);
+    const [x, y] = SPAWNS
+      .map((sp) => ({ sp, d: others.length ? Math.min(...others.map((o) => Math.hypot(o.x - sp[0], o.y - sp[1]))) : 0 }))
+      .sort((a, b) => b.d - a.d)[0].sp;
+    Object.assign(player, { alive: true, hp: MATCH_RULES.playerHp, x, y, respawnAt: 0, invulnUntil: t + MATCH_RULES.respawnInvulnMs });
+    broadcast(room, { type: "respawned", id: player.id, x, y, hp: player.hp, invulnMs: MATCH_RULES.respawnInvulnMs, invulnUntil: player.invulnUntil });
+  }
+
   #checkEnd(room) {
     if (room.phase !== "playing") return;
-    const alive = [...room.players.values()].filter((p) => p.alive).length;
-    if (room.mode === "arena") { if (alive <= 1) this.#end(room, {}); }
-    else if (alive === 0) this.#end(room, { victory: false });
+    if (room.mode === "arena") { if (room.players.size <= 1) this.#end(room, {}); } // 倒地的人會復活：只有人走光才提早結束
+    else if (![...room.players.values()].some((p) => p.alive)) this.#end(room, { victory: false });
   }
 
   #end(room, { victory }) {
     if (room.phase !== "playing") return;
     room.phase = "ended";
-    const ranked = [...room.players.values()].sort((a, b) => (b.alive - a.alive) || (b.score - a.score) || (b.hp - a.hp));
+    // 競爭模式：擊倒數 → 分數 → 較少倒地；合作模式維持原本的「存活優先」
+    const ranked = [...room.players.values()].sort(room.mode === "arena"
+      ? (a, b) => (b.kills - a.kills) || (b.score - a.score) || (a.deaths - b.deaths)
+      : (a, b) => (b.alive - a.alive) || (b.score - a.score) || (b.hp - a.hp));
     room.result = {
       mode: room.mode,
       ...(room.mode === "boss" ? { victory: Boolean(victory) } : { winnerId: ranked[0]?.id ?? null }),
-      scores: ranked.map((p) => ({ id: p.id, name: p.name, kills: p.kills, score: Math.round(p.score), hp: p.hp, alive: p.alive })),
+      scores: ranked.map((p) => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths, score: Math.round(p.score), hp: p.hp, alive: p.alive })),
     };
     broadcast(room, { type: "end", result: room.result });
     broadcast(room, snapshot(room));

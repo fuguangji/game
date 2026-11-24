@@ -65,6 +65,12 @@ export function mkEn(t, x, y) {
     ramT: 0,
   };
 }
+/** 目前關卡的主力術士（foes 名稱 → 編號），只留下已解鎖的 */
+function stageFoeIds(unlocked) {
+  const names = ST().foes;
+  if (!names) return [];
+  return names.map((n) => enemyCatalog.byName(n).typeId).filter((id) => unlocked.includes(id));
+}
 // 進入下一波：依波數解鎖敵種並生成敵人與補給
 export function startWave() {
   G.wave++;
@@ -78,8 +84,10 @@ export function startWave() {
   G.eliteL = {};
   const elW = !G.train && (bw || (ST().g ? G.wave === ST().g - 1 : G.wave % 5 === 4));
   for (let k = 0; k < n; k++) {
-    const pool = [0, 0];
-    pool.push(...enemyCatalog.typesUnlockedBy(G.wave));
+    // 主力術士（關卡表的 foes）權重 ×3；其餘已解鎖的術士各 ×1，所以關卡有主題但不會只有那幾種
+    const unlocked = enemyCatalog.typesUnlockedBy(G.wave);
+    const pool = [...unlocked, ...stageFoeIds(unlocked), ...stageFoeIds(unlocked)];
+    if (!pool.length) pool.push(0);
     const nw = NEWT(),
       t =
         k < nw.length * 2
@@ -109,7 +117,7 @@ export function startWave() {
       G.banner = 3;
       G.bossT = bi;
       G.bossIn = 2.4;
-      flash("#ff2a4a", 0.8, 0.5);
+      flash("#ff5a73", 0.8, 0.5);
       G.shake = 26;
       G.fxs.push({
         k: "w",
@@ -118,7 +126,7 @@ export function startWave() {
         r: 500,
         t: 0.9,
         max: 0.9,
-        col: "#ff2a4a",
+        col: "#ff5a73",
       });
     }
   }

@@ -44,6 +44,41 @@ bindEnemyFxApi({
 });
 
 // 整體模擬一步（dt 秒）
+/**
+ * 敵人彼此推開。原本是「每一對都比一次」（敵人 n 隻 = n²/2 對，145 隻要 1 萬對、還每對都呼叫 isB）。
+ * 現在把敵人依 x 座標排序（索引陣列，不動 G.en 的順序；上一幀已接近排好，插入排序幾乎是 O(n)），
+ * 每隻只往右掃到「x 差距已經不可能碰到」為止，並先用最大可能距離做平方距離篩選，通過了才判斷 Boss。
+ */
+const sepOrder = [];
+export function separateEnemies() {
+  const en = G.en, n = en.length;
+  if (n < 2) return;
+  sepOrder.length = n;
+  let maxR = 0;
+  for (let i = 0; i < n; i++) { sepOrder[i] = en[i]; if (en[i].r > maxR) maxR = en[i].r; }
+  for (let i = 1; i < n; i++) { // 插入排序（依 x）
+    const v = sepOrder[i];
+    let j = i - 1;
+    while (j >= 0 && sepOrder[j].x > v.x) { sepOrder[j + 1] = sepOrder[j]; j--; }
+    sepOrder[j + 1] = v;
+  }
+  const reach = maxR * 2 * 1.35; // 任兩隻的最大碰撞距離
+  for (let i = 0; i < n; i++) {
+    const a = sepOrder[i];
+    for (let j = i + 1; j < n; j++) {
+      const b = sepOrder[j], dx = b.x - a.x;
+      if (dx >= reach) break; // 往右都更遠了
+      const dy = b.y - a.y, m = a.r + b.r, d2 = dx * dx + dy * dy, far = m * 1.35;
+      if (d2 >= far * far || d2 === 0) continue; // 大多數敵人對根本沒碰到，不必算開根號也不必判斷 Boss
+      const ms = isB(a) || isB(b) ? m : far;
+      if (d2 >= ms * ms) continue;
+      const d = Math.sqrt(d2), k = ((ms - d) / 2 / d) * (d < m ? 1 : 0.1);
+      mv(a, -dx * k, -dy * k);
+      mv(b, dx * k, dy * k);
+    }
+  }
+}
+
 export function update(dt) {
   if (onlineState.active) onlineMatch.tick(dt); // 線上對戰：幽靈、彈道、傷害回報（不論目前是戰鬥或結算狀態都要跑）
   if (G.pendEn.length) {
@@ -183,23 +218,7 @@ export function update(dt) {
         e.ky *= f;
       }
     }
-    for (let i = 0; i < G.en.length; i++)
-      for (let j = i + 1; j < G.en.length; j++) {
-        const a = G.en[i],
-          b = G.en[j],
-          dx = b.x - a.x,
-          dy = b.y - a.y,
-          m = a.r + b.r;
-        const ms = isB(a) || isB(b) ? m : m * 1.35;
-        const d2 = dx * dx + dy * dy;
-        if (d2 >= ms * ms || d2 === 0) continue; // 先用平方距離快速排除（大多數敵人對根本沒碰到），不必算開根號
-        const d = Math.sqrt(d2);
-        if (d < ms && d > 0) {
-          const k = ((ms - d) / 2 / d) * (d < m ? 1 : 0.1);
-          mv(a, -dx * k, -dy * k);
-          mv(b, dx * k, dy * k);
-        }
-      }
+    separateEnemies();
     for (const b of G.bl) {
       if (b.sp0 && b.inweb !== undefined && b.inweb < G.time - 0.05) {
         const s0 = Math.hypot(b.vx, b.vy) || 1;
@@ -231,7 +250,7 @@ export function update(dt) {
             own: 0,
             dmg: 8,
             life: 2.5,
-            col: "#e04dff",
+            col: "#e155ff",
           });
         burst(b.x, b.y, EL_COL, 8, 120, 2, 0.3);
       }
@@ -336,7 +355,7 @@ export function update(dt) {
       if (!(b.bm && b.t2) && !(b.pw > 0 && v !== 0)) {
         if (v < 0 && !b.sn) {
           b.life = 0;
-          burst(b.x, b.y, "#b45cff", 4, 100, 2, 0.25);
+          burst(b.x, b.y, "#bd70ff", 4, 100, 2, 0.25);
         } else if (v > 0) {
           const wn =
             b.wd === undefined

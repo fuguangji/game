@@ -34,7 +34,7 @@ import { bar } from "../ui/hud.js";
 
 registerTechnique({
   weapon: "泱懸伏鏢",
-  color: "#501aa7",
+  color: "#a981eb",
   skills: [
     {
       name: "伏鏡",
@@ -157,7 +157,7 @@ registerTechnique({
             col: "#a70000",
             fx: [["afraid", { duration: 1, stacks: 5 }]],
           });
-        burst(p.x, p.y, "#501aa7", 60, 420, 5, 0.8);
+        burst(p.x, p.y, "#a981eb", 60, 420, 5, 0.8);
       },
     },
     {

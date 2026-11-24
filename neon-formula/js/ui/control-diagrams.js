@@ -7,7 +7,7 @@
  */
 import { platform } from "../core/platform.js";
 
-const C = { line: "#8fe3cf", dim: "#8fe3cf55", fill: "#8fe3cf1c", pink: "#ff3d9a", gold: "#ffe14a", txt: "#d8f4ff", mute: "#9db3c4" };
+const C = { line: "#8fe3cf", dim: "#8fe3cf55", fill: "#8fe3cf1c", pink: "#ff51a5", gold: "#ffe14a", txt: "#d8f4ff", mute: "#9db3c4" };
 
 const t = (x, y, s, o = {}) =>
   `<text x="${x}" y="${y}" fill="${o.fill || C.txt}" font-size="${o.size || 9}" text-anchor="${o.anchor || "middle"}"${o.bold ? ' font-weight="700"' : ""}>${s}</text>`;
