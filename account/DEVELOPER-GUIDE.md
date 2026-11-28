@@ -60,6 +60,28 @@ window.location.assign(accountUrl.href);
 
 注意：不要把密碼、登入權杖或其他敏感資料放進網址參數。
 
+### 1.3 `returnTo` 允許的路徑
+
+帳號中心只接受「同一網站來源」且位於已登記路徑下的 `returnTo`；其他網址（外部網站、帳號中心自己、未登記的路徑）一律改為返回 NEON-FORMULA。目前已登記：
+
+| 路徑 | 用途 |
+|---|---|
+| `/game/…` | 本儲存庫內的所有遊戲（帳號中心頁面本身除外） |
+| `/Hanexo/…` | HANEXO，獨立儲存庫與 GitHub Pages 專案站台（<https://fuguangji.github.io/Hanexo/>） |
+
+新增一個獨立部署的遊戲專案站台時，需在 `account/index.html` 的 `RETURN_PATH_PREFIXES` 加入該站台路徑（以 `/` 開頭與結尾），並更新上表。否則玩家登入後會被導向 NEON-FORMULA，而不是回到該遊戲。
+
+### 1.4 獨立儲存庫的遊戲如何載入登入狀態
+
+登入狀態以網站來源（`https://fuguangji.github.io`）為單位保存，所以位於 `/Hanexo/` 這類專案站台的遊戲，只要用絕對網址載入 `auth-bootstrap.js` 就能共用同一份登入狀態：
+
+```js
+await import("https://fuguangji.github.io/game/account/auth-bootstrap.js");
+const initial = await window.SITE_AUTH.readyPromise;
+```
+
+在本機開發網址（如 `localhost`）上讀不到這份登入狀態：Firebase 的登入保存是依來源隔離的，遊戲應顯示「帳號服務暫不可用」，並保持訪客模式可玩。HANEXO 的實作可參考其 `src/account/account.js`。
+
 ---
 
 ## 2. 如何讀取玩家是否已登入？
@@ -399,6 +421,6 @@ https://fuguangji.github.io/game/account/
 
 ---
 
-文件版本：2.0  
+文件版本：2.1（新增 `returnTo` 允許路徑與獨立儲存庫遊戲的整合說明）  
 適用路徑：`fuguangji/game/account/DEVELOPER-GUIDE.md`  
 依據：目前 `main` 分支的 `auth-bootstrap.js`、`shared-auth.js`、NEON-FORMULA `accountService` 與 `accountPageUrl()` 實作。

@@ -342,6 +342,10 @@
       const $ = (id) => document.getElementById(id);
       const accountBase = new URL("../", location.href);
       const fallbackReturn = new URL("neon-formula/", accountBase).href;
+      // 登入後可返回的路徑：本專案 /game/ 底下，以及同一網站內獨立部署的遊戲專案站台。
+      // 新增遊戲專案站台時，在這裡登記路徑（需以 / 開頭與結尾），並同步更新 DEVELOPER-GUIDE.md。
+      const RETURN_PATH_PREFIXES = [accountBase.pathname, "/Hanexo/"];
+      const accountPath = new URL("account/", accountBase).pathname;
       function safeReturnTo() {
         const raw = new URLSearchParams(location.search).get("returnTo");
         if (!raw) return fallbackReturn;
@@ -349,9 +353,9 @@
           const target = new URL(raw, location.href);
           if (
             target.origin !== location.origin ||
-            !target.pathname.startsWith(accountBase.pathname) ||
-            target.pathname.startsWith(
-              new URL("account/", accountBase).pathname,
+            target.pathname.startsWith(accountPath) ||
+            !RETURN_PATH_PREFIXES.some((prefix) =>
+              target.pathname.startsWith(prefix),
             )
           )
             return fallbackReturn;
