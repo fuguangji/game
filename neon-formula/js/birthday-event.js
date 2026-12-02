@@ -20,7 +20,7 @@ export function isBirthdayEventActive(now = new Date()) {
       }).formatToParts(now).map(({ type, value }) => [type, value]),
     );
     const date = Number(`${parts.year}${parts.month}${parts.day}`);
-    cachedActive = date >= 20271201 && date <= 20271215;
+    cachedActive = date >= 20261201 && date <= 20261215;
     cachedMinute = minute;
   }
   return cachedActive;
