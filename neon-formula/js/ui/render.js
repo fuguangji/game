@@ -653,6 +653,30 @@ export function render() {
       cx.strokeText(f.text, f.x, f.y - p * 24);
       cx.fillStyle = f.col;
       cx.fillText(f.text, f.x, f.y - p * 24);
+    } else if (f.k === "meteor") {
+      cx.globalCompositeOperation = "lighter";
+      const fade = Math.sin(Math.PI * p), dx = Math.cos(f.a) * f.len, dy = Math.sin(f.a) * f.len;
+      const hx = f.x + dx * p, hy = f.y + dy * p;
+      cx.globalAlpha = Math.max(0, fade) * 0.9;
+      cx.lineCap = "round";
+      cx.shadowColor = f.col;
+      cx.shadowBlur = 14;
+      cx.strokeStyle = f.col;
+      cx.lineWidth = 3.5;
+      cx.beginPath();
+      cx.moveTo(hx - dx * 0.82, hy - dy * 0.82);
+      cx.lineTo(hx, hy);
+      cx.stroke();
+      cx.strokeStyle = "#ffffff";
+      cx.lineWidth = 1.2;
+      cx.beginPath();
+      cx.moveTo(hx - dx * 0.62, hy - dy * 0.62);
+      cx.lineTo(hx, hy);
+      cx.stroke();
+      cx.fillStyle = "#ffffff";
+      cx.beginPath();
+      cx.arc(hx, hy, 2.3, 0, TAU);
+      cx.fill();
     } else if (f.k === "bolt") {
       cx.globalCompositeOperation = "lighter";
       cx.globalAlpha = Math.max(0, 1 - p * 1.2);
@@ -1048,6 +1072,121 @@ export function render() {
       hex(9.5);
       cx.stroke();
       cx.restore();
+    } else if (b.vis === "meteor") {
+      const a = Math.atan2(b.vy, b.vx), pulse = 0.78 + 0.22 * Math.sin(G.time * 18 + b.x * 0.03);
+      const tail = Math.max(34, Math.hypot(b.vx, b.vy) * 0.12);
+      cx.globalCompositeOperation = "lighter";
+      cx.lineCap = "round";
+      cx.shadowColor = "#e8b8ff";
+      cx.shadowBlur = 18;
+      for (const [w, col, alpha] of [[b.r * 2.2, "#b77cff", 0.22], [b.r * 0.9, "#e8b8ff", 0.72], [1.5, "#ffffff", 0.95]]) {
+        cx.strokeStyle = col;
+        cx.globalAlpha = alpha * pulse;
+        cx.lineWidth = w;
+        cx.beginPath();
+        cx.moveTo(b.x - Math.cos(a) * tail, b.y - Math.sin(a) * tail);
+        cx.lineTo(b.x, b.y);
+        cx.stroke();
+      }
+      cx.globalAlpha = 1;
+      cx.translate(b.x, b.y);
+      cx.rotate(a + G.time * 2.4);
+      cx.fillStyle = "#ffffff";
+      cx.beginPath();
+      cx.moveTo(b.r * 1.9, 0);
+      cx.lineTo(b.r * 0.45, b.r * 0.42);
+      cx.lineTo(0, b.r * 1.65);
+      cx.lineTo(-b.r * 0.45, b.r * 0.42);
+      cx.lineTo(-b.r * 1.9, 0);
+      cx.lineTo(-b.r * 0.45, -b.r * 0.42);
+      cx.lineTo(0, -b.r * 1.65);
+      cx.lineTo(b.r * 0.45, -b.r * 0.42);
+      cx.closePath();
+      cx.fill();
+    } else if (b.vis === "fire") {
+      const a = Math.atan2(b.vy, b.vx), tail = 24 + b.r * 3;
+      cx.globalCompositeOperation = "lighter";
+      cx.lineCap = "round";
+      cx.shadowColor = "#ff8a4d";
+      cx.shadowBlur = 13;
+      cx.strokeStyle = "#ff5b24";
+      cx.globalAlpha = 0.5;
+      cx.lineWidth = b.r * 2;
+      cx.beginPath();
+      cx.moveTo(b.x - Math.cos(a) * tail, b.y - Math.sin(a) * tail);
+      cx.lineTo(b.x, b.y);
+      cx.stroke();
+      cx.globalAlpha = 1;
+      cx.fillStyle = "#fff0b0";
+      cx.beginPath();
+      cx.arc(b.x, b.y, b.r * 0.72, 0, TAU);
+      cx.fill();
+    } else if (b.vis === "storm") {
+      const a = Math.atan2(b.vy, b.vx), tail = 25 + b.r * 2;
+      cx.globalCompositeOperation = "lighter";
+      cx.shadowColor = "#ffe14a";
+      cx.shadowBlur = 12;
+      cx.strokeStyle = "#ffe14a";
+      cx.lineWidth = 2.2;
+      cx.beginPath();
+      for (let q = 0; q <= 5; q++) {
+        const t = q / 5, off = q === 0 || q === 5 ? 0 : Math.sin(G.time * 55 + q * 8 + b.x) * b.r * 0.8;
+        const x = b.x - Math.cos(a) * tail * (1 - t) + Math.cos(a + Math.PI / 2) * off;
+        const y = b.y - Math.sin(a) * tail * (1 - t) + Math.sin(a + Math.PI / 2) * off;
+        q ? cx.lineTo(x, y) : cx.moveTo(x, y);
+      }
+      cx.stroke();
+      cx.fillStyle = "#ffffff";
+      cx.beginPath();
+      cx.arc(b.x, b.y, b.r * 0.62, 0, TAU);
+      cx.fill();
+    } else if (b.vis === "seal") {
+      const a = Math.atan2(b.vy, b.vx);
+      cx.globalCompositeOperation = "lighter";
+      cx.translate(b.x, b.y);
+      cx.rotate(a + G.time * 3);
+      cx.shadowColor = "#7fffe0";
+      cx.shadowBlur = 12;
+      cx.fillStyle = "#7fffe0";
+      cx.strokeStyle = "#ffffff";
+      cx.lineWidth = 1.2;
+      cx.beginPath();
+      cx.moveTo(0, -b.r * 1.5);
+      cx.lineTo(b.r * 1.05, 0);
+      cx.lineTo(0, b.r * 1.5);
+      cx.lineTo(-b.r * 1.05, 0);
+      cx.closePath();
+      cx.fill();
+      cx.stroke();
+      cx.strokeStyle = "#236b67";
+      cx.lineWidth = 1.5;
+      cx.beginPath();
+      cx.moveTo(0, -b.r * 0.8);
+      cx.lineTo(0, b.r * 0.8);
+      cx.moveTo(-b.r * 0.55, 0);
+      cx.lineTo(b.r * 0.55, 0);
+      cx.stroke();
+    } else if (b.vis === "poison") {
+      const pulse = 0.8 + 0.2 * Math.sin(G.time * 7 + b.y);
+      cx.globalCompositeOperation = "lighter";
+      cx.shadowColor = "#3dff67";
+      cx.shadowBlur = 12;
+      const g = cx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 2.1);
+      g.addColorStop(0, "#d7ff9a");
+      g.addColorStop(0.45, "#3dff67aa");
+      g.addColorStop(1, "#3dff6700");
+      cx.globalAlpha = pulse;
+      cx.fillStyle = g;
+      cx.beginPath();
+      cx.arc(b.x, b.y, b.r * 2.1, 0, TAU);
+      cx.fill();
+      cx.globalAlpha = 0.85;
+      for (let q = 0; q < 3; q++) {
+        const a = G.time * 2 + q * TAU / 3;
+        cx.beginPath();
+        cx.arc(b.x + Math.cos(a) * b.r * 0.9, b.y + Math.sin(a) * b.r * 0.9, b.r * 0.3, 0, TAU);
+        cx.fill();
+      }
     } else if (b.own) {
       cx.shadowColor = b.col;
       cx.shadowBlur = b.sn ? 14 : b.ult ? 18 : 12;
