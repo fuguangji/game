@@ -1187,6 +1187,76 @@ export function render() {
         cx.arc(b.x + Math.cos(a) * b.r * 0.9, b.y + Math.sin(a) * b.r * 0.9, b.r * 0.3, 0, TAU);
         cx.fill();
       }
+    } else if (b.vis === "wind") {
+      const a = Math.atan2(b.vy, b.vx), tail = 34 + b.r * 3;
+      cx.globalCompositeOperation = "lighter";
+      cx.lineCap = "round";
+      cx.translate(b.x, b.y);
+      cx.rotate(a);
+      cx.shadowColor = "#8ee6ff";
+      cx.shadowBlur = 14;
+      for (let q = 0; q < 3; q++) {
+        cx.globalAlpha = 0.7 - q * 0.16;
+        cx.strokeStyle = q === 0 ? "#ffffff" : "#8ee6ff";
+        cx.lineWidth = 2.6 - q * 0.55;
+        cx.beginPath();
+        cx.moveTo(-tail, (q - 1) * b.r * 0.75);
+        cx.quadraticCurveTo(-tail * 0.45, (q - 1) * b.r * 1.4, 0, (q - 1) * b.r * 0.2);
+        cx.stroke();
+      }
+      cx.globalAlpha = 1;
+      cx.fillStyle = "#ffffff";
+      cx.beginPath();
+      cx.moveTo(b.r * 1.5, 0);
+      cx.lineTo(-b.r * 0.7, -b.r * 0.65);
+      cx.lineTo(-b.r * 0.15, 0);
+      cx.lineTo(-b.r * 0.7, b.r * 0.65);
+      cx.closePath();
+      cx.fill();
+    } else if (b.vis === "water") {
+      const a = Math.atan2(b.vy, b.vx), pulse = 0.8 + 0.2 * Math.sin(G.time * 12 + b.x * 0.02);
+      cx.globalCompositeOperation = "lighter";
+      cx.translate(b.x, b.y);
+      cx.rotate(a);
+      cx.shadowColor = "#4dbdff";
+      cx.shadowBlur = 16;
+      cx.fillStyle = "#4dbdff";
+      cx.globalAlpha = 0.72 * pulse;
+      cx.beginPath();
+      cx.moveTo(b.r * 1.8, 0);
+      cx.quadraticCurveTo(0, -b.r * 1.5, -b.r * 1.2, 0);
+      cx.quadraticCurveTo(0, b.r * 1.5, b.r * 1.8, 0);
+      cx.fill();
+      cx.globalAlpha = 1;
+      cx.strokeStyle = "#ffffff";
+      cx.lineWidth = 1.5;
+      cx.beginPath();
+      cx.ellipse(0, 0, b.r * 1.05, b.r * 0.52, 0, 0, TAU);
+      cx.stroke();
+    } else if (b.vis === "mist") {
+      const pulse = 0.72 + 0.28 * Math.sin(G.time * 6 + b.x * 0.03);
+      cx.globalCompositeOperation = "lighter";
+      cx.shadowColor = "#b6a5d9";
+      cx.shadowBlur = 15;
+      const g = cx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 2.4);
+      g.addColorStop(0, "#f0eaff");
+      g.addColorStop(0.35, "#b6a5d9cc");
+      g.addColorStop(1, "#b6a5d900");
+      cx.globalAlpha = pulse;
+      cx.fillStyle = g;
+      cx.beginPath();
+      cx.arc(b.x, b.y, b.r * 2.4, 0, TAU);
+      cx.fill();
+      cx.globalAlpha = 0.55;
+      cx.strokeStyle = "#e8dcff";
+      cx.lineWidth = 1.4;
+      for (let q = 0; q < 3; q++) {
+        const ox = Math.sin(G.time * 2 + q * 2.1) * b.r * 0.65;
+        const oy = Math.cos(G.time * 1.7 + q * 2.1) * b.r * 0.5;
+        cx.beginPath();
+        cx.arc(b.x + ox, b.y + oy, b.r * (0.65 + q * 0.16), 0, TAU);
+        cx.stroke();
+      }
     } else if (b.own) {
       cx.shadowColor = b.col;
       cx.shadowBlur = b.sn ? 14 : b.ult ? 18 : 12;
