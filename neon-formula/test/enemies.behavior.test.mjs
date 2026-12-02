@@ -35,6 +35,11 @@ const b = G.bl.at(-1), d = bulletCatalog.get("SLOW_ORB");
 ok(b.dmg === d.damage && b.eff === d.effect && b.r === d.radius && Math.abs(Math.hypot(b.vx, b.vy) - d.speed * bulletCatalog.speedScale) < 1e-9 && b.own === 0, "fireBullet 依設定產生子彈（傷害、效果、半徑、速度）");
 X.fireBullet(shooter, 0, "TRACKER_ORB_LIGHT");
 ok(G.bl.at(-1).hm2 === true, "追蹤子彈帶有追蹤旗標");
+for (const id of ["STAR_WISH_METEOR", "FIRE_BOLT", "STORM_PELLET", "SEAL_TALISMAN", "POISON_ORB"]) {
+  X.fireBullet(shooter, 0, id);
+  const shot = G.bl.at(-1), preset = bulletCatalog.get(id);
+  ok(shot.vis === preset.visual && shot.hitFx === preset.hitEffect, `${id} 的外觀與命中效果正確傳入子彈`);
+}
 X.fireBullet(shooter, 0, "BOSS_ROCK");
 const rock = G.bl.at(-1);
 ok(Math.abs(rock.life - 3 / bulletCatalog.speedScale) < 1e-9 && rock.col === "#ffb040", "Boss 落石：存活時間隨速度倍率調整、使用固定顏色");
