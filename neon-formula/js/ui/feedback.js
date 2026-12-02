@@ -122,3 +122,54 @@ export function choiceDialog({ title, body = "", choices, cancelText = "先不�
     buttons[0]?.querySelector("button")?.focus();
   });
 }
+
+/**
+ * 生日通關專用的星夜祝賀畫面。保留確認對話框的鍵盤操作與焦點管理，
+ * 但使用獨立的視覺層，避免影響全站其他確認視窗。
+ */
+export function birthdayCelebrationDialog({ title, body = "", confirmText = "收下祝福", cancelText = "關閉" }) {
+  activeDialog?.(false);
+  return new Promise((resolve) => {
+    const previousFocus = document.activeElement;
+    const confirmBtn = h("button", { type: "button", class: "x-btn pri" }, confirmText);
+    const cancelBtn = h("button", { type: "button", class: "x-btn" }, cancelText);
+    const stars = Array.from({ length: 16 }, () => h("span", { class: "ns-bday-star", "aria-hidden": "true" }, "✦"));
+    const sky = h("div", { class: "ns-bday-sky", "aria-hidden": "true" },
+      h("div", { class: "ns-bday-orbit ns-bday-orbit-a" }),
+      h("div", { class: "ns-bday-orbit ns-bday-orbit-b" }),
+      h("div", { class: "ns-bday-core" }, h("span", {}, "✦")),
+      ...stars);
+    const bodyNode = h("p", { class: "ns-bday-message" }, body);
+    const sheet = h("section", { class: "ns-dialog-sheet ns-bday-sheet", role: "alertdialog", "aria-modal": "true", "aria-label": title },
+      sky,
+      h("div", { class: "ns-bday-kicker" }, "A NIGHT WRITTEN IN STARS"),
+      h("div", { class: "ns-bday-title" }, title),
+      h("div", { class: "ns-bday-name" }, "榆"),
+      h("div", { class: "ns-bday-divider" }, "✧　✦　✧"),
+      h("div", { class: "ns-dialog-body ns-bday-copy" }, bodyNode),
+      h("div", { class: "ns-dialog-actions" }, cancelBtn, confirmBtn));
+    const overlay = h("div", { class: "ns-dialog ns-bday-dialog" }, sheet);
+    const finish = (result) => {
+      if (activeDialog !== finish) return;
+      activeDialog = null;
+      globalThis.removeEventListener?.("keydown", onKey, true);
+      overlay.remove?.();
+      previousFocus?.focus?.();
+      resolve(result);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault?.(); e.stopPropagation?.(); finish(false); }
+      else if (e.key === "Tab") {
+        e.preventDefault?.();
+        (document.activeElement === confirmBtn ? cancelBtn : confirmBtn).focus();
+      }
+    };
+    confirmBtn.addEventListener("click", () => finish(true));
+    cancelBtn.addEventListener("click", () => finish(false));
+    overlay.addEventListener("pointerdown", (e) => { if (e.target === overlay) finish(false); });
+    activeDialog = finish;
+    globalThis.addEventListener?.("keydown", onKey, true);
+    document.body.append(overlay);
+    confirmBtn.focus();
+  });
+}
