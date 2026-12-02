@@ -24,6 +24,8 @@ export class BulletDefinition {
   #effect;
   #status;
   #color;
+  #visual;
+  #hitEffect;
 
   /**
    * @param {object} d
@@ -36,6 +38,8 @@ export class BulletDefinition {
    * @param {number} [d.effect] BulletEffect 之一
    * @param {{name: string, duration?: number, stack?: boolean}} [d.status] 命中玩家時施加的狀態（名稱見 game/status-effects.js 的 STATUS）
    * @param {string|null} [d.color] 固定顏色；null 表示沿用發射者的顏色
+   * @param {string|null} [d.visual] 專屬子彈外觀：meteor/fire/storm/seal/poison
+   * @param {string|null} [d.hitEffect] 命中玩家時觸發的遊戲與畫面效果
    */
   constructor(d) {
     this.#id = String(d.id);
@@ -54,6 +58,11 @@ export class BulletDefinition {
     } else this.#status = null;
     if (d.color != null && !HEX_COLOR.test(d.color)) throw new TypeError(`子彈 ${d.id} color = ${String(d.color)}`);
     this.#color = d.color ?? null;
+    const fxKinds = new Set(["meteor", "fire", "storm", "seal", "poison"]);
+    if (d.visual != null && !fxKinds.has(d.visual)) throw new RangeError(`子彈 ${d.id} visual = ${String(d.visual)}`);
+    if (d.hitEffect != null && !fxKinds.has(d.hitEffect)) throw new RangeError(`子彈 ${d.id} hitEffect = ${String(d.hitEffect)}`);
+    this.#visual = d.visual ?? null;
+    this.#hitEffect = d.hitEffect ?? null;
   }
 
   get id() { return this.#id; }
@@ -64,6 +73,8 @@ export class BulletDefinition {
   get lifetimeScalesWithSpeedScale() { return this.#lifetimeScalesWithSpeedScale; }
   get effect() { return this.#effect; }
   get color() { return this.#color; }
+  get visual() { return this.#visual; }
+  get hitEffect() { return this.#hitEffect; }
   /** 命中玩家時施加的狀態；沒有則 null */
   get status() { return this.#status; }
   get isHoming() { return this.#effect === BulletEffect.HOMING; }
@@ -98,11 +109,13 @@ export class BulletCatalog {
     { id: "WALL_TURRET_SHOT", speed: 160, damage: 6, radius: 4, color: "#ffb21a" }, // 精英築牆敵人的砲塔
     { id: "GHOST_SHOT", speed: 320, damage: 14 }, // 精英瞬移敵人留下的殘影
     // 毒霧：命中施加劇毒（可疊 3 層）
-    { id: "POISON_ORB", speed: 200, damage: 4, radius: 6, color: "#3dff67", lifetimeSeconds: 3.5, status: { name: "poison", duration: 5, stack: true } },
+    { id: "POISON_ORB", speed: 200, damage: 4, radius: 6, color: "#3dff67", lifetimeSeconds: 3.5, visual: "poison", hitEffect: "poison", status: { name: "poison", duration: 5, stack: true } },
     // 第二批術士：焚天（灼燒）、雷鳴（雷彈環）、封印（封住術式）
-    { id: "FIRE_BOLT", speed: 260, damage: 9, radius: 5, color: "#ff8a4d", status: { name: "burn", duration: 3 } },
-    { id: "STORM_PELLET", speed: 210, damage: 7, radius: 5, color: "#ffe14a" },
-    { id: "SEAL_TALISMAN", speed: 230, damage: 5, radius: 6, color: "#7fffe0", lifetimeSeconds: 3.5, status: { name: "seal", duration: 2 } },
+    { id: "FIRE_BOLT", speed: 260, damage: 9, radius: 5, color: "#ff8a4d", visual: "fire", hitEffect: "fire", status: { name: "burn", duration: 3 } },
+    { id: "STORM_PELLET", speed: 210, damage: 7, radius: 5, color: "#ffe14a", visual: "storm", hitEffect: "storm" },
+    { id: "SEAL_TALISMAN", speed: 230, damage: 5, radius: 6, color: "#7fffe0", lifetimeSeconds: 3.5, visual: "seal", hitEffect: "seal", status: { name: "seal", duration: 2 } },
+    // 星願術士：星核流星，命中後短暫減速並引發畫面流星雨。
+    { id: "STAR_WISH_METEOR", speed: 225, damage: 9, radius: 6, color: "#e8b8ff", lifetimeSeconds: 3.8, visual: "meteor", hitEffect: "meteor" },
     { id: "BOSS_ROCK", speed: 220, damage: 16, radius: 10, color: "#ffb040", lifetimeSeconds: 3, lifetimeScalesWithSpeedScale: true },
   ];
 
