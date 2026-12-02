@@ -7,7 +7,8 @@ import { $ } from "../core/viewport.js";
 import { CH, CHS, RC, chipSum, modW } from "../game/chips.js";
 import { buyW } from "../game/pickups.js";
 import { BIRTHDAY_STAGE, CC, ST, STG, SV, WPC, WPR, save } from "../game/progress.js";
-import { toast } from "./feedback.js";
+import { confirmDialog } from "./feedback.js";
+import { BIRTHDAY_EVENT_PROMPT, isBirthdayEventActive } from "../birthday-event.js";
 import { rdOpen } from "../game/redeem.js";
 import { startTrain } from "../game/training.js";
 import { startTutorial } from "../game/tutorial.js";
@@ -19,7 +20,23 @@ import { start } from "./render.js";
 import { suggestNextStep } from "./shop-guide.js";
 
 /* ---------- 大廳 ---------- */
+let birthdayPromptShown = false;
+
+function maybeShowBirthdayPrompt() {
+  if (birthdayPromptShown || !isBirthdayEventActive()) return;
+  birthdayPromptShown = true;
+  setTimeout(() => {
+    void confirmDialog(BIRTHDAY_EVENT_PROMPT).then((accepted) => {
+      if (!accepted || !isBirthdayEventActive()) return;
+      SV.sel = STG.length;
+      save();
+      xGo("k");
+    });
+  }, 0);
+}
+
 export function xLobby(v) {
+  maybeShowBirthdayPrompt();
   const st = ST(),
     ch = CHS[SV.char] || CHS[0],
     cl = SV.clr.filter(Boolean).length;
@@ -45,19 +62,6 @@ export function xLobby(v) {
     `${xEmb()}<div class="x-wm">NEON-FORMULA</div><div class="x-tag">霓虹幾何，瞄準與閃避</div><div class="x-hs"><span><b>${G.best}</b>最高分</span><span><b>${cl}/8</b>關卡通關</span><span><b>${SV.own.length}/${ALLWEAPON.getWeapon().length}</b>槍械解鎖</span></div>`,
   );
   hero.append(controlCard()); // 首頁操作簡圖：預設顯示目前平台（電腦／手機），可切換
-  // 隱藏彩蛋：連點標題五次，解鎖只在這個存檔中出現的生日關卡。
-  if (!SV.birthdayUnlocked) {
-    let taps = 0;
-    hero.querySelector(".x-wm")?.addEventListener("click", () => {
-      taps++;
-      if (taps < 5) return;
-      SV.birthdayUnlocked = true;
-      SV.sel = STG.length;
-      save();
-      toast("已發現隱藏關卡：未寄出的星光", { type: "success", duration: 4200 });
-      xGo("k");
-    });
-  }
   const lst = xh("x-pair");
   const r1 = xbt(
     "x-cd",
@@ -313,7 +317,12 @@ export function xStage(v) {
   L.dataset.sc = "l";
   L.append(xh("x-h", "關卡"));
   const g = xh("x-lst");
-  const stages = [...STG, ...(SV.birthdayUnlocked ? [BIRTHDAY_STAGE] : [])];
+  const eventActive = isBirthdayEventActive();
+  if (!eventActive && SV.sel === STG.length) {
+    SV.sel = 0;
+    save();
+  }
+  const stages = [...STG, ...(eventActive ? [BIRTHDAY_STAGE] : [])];
   stages.forEach((s, i) => {
     const ok = s.hidden || i === 0 || SV.clr[i - 1];
     const d = xbt(

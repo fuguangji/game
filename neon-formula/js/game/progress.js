@@ -12,7 +12,7 @@ import { xPause } from "../ui/menu.js";
 import { showOv } from "../ui/render.js";
 import { onlineState } from "./online-state.js";
 import { confirmDialog } from "../ui/feedback.js";
-import { BIRTHDAY_CLEAR_MESSAGE } from "../birthday-event.js";
+import { BIRTHDAY_CLEAR_MESSAGE, isBirthdayEventActive } from "../birthday-event.js";
 
 export const SV = {
   coins: 0,
@@ -127,7 +127,7 @@ export const STG = [
     { n: "無盡深淵", d: "沒有終點的深淵：所有術士與所有地形，撐得越久越強。", g: 0, hm: 2.4, cm: 3, dn: 0.235, c: "#ffd23a",
       terrain: { 炸藥桶: 0.012, 冰面: 0.02, 岩漿地板: 0.02, 毒氣地板: 0.02, 磁化地板: 0.02, 治療泉: 0.006 } },
   ],
-  ST = () => (SV.birthdayUnlocked && SV.sel === STG.length ? BIRTHDAY_STAGE : STG[SV.sel]) || STG[0];
+  ST = () => (isBirthdayEventActive() && SV.sel === STG.length ? BIRTHDAY_STAGE : STG[SV.sel]) || STG[0];
 
 /**
  * 第 wave 波（Boss 波）要出哪一隻 Boss 的順序。

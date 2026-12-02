@@ -10,6 +10,7 @@
 import { enemyCatalog } from "../config/index.js";
 import { SKILL_LABELS, allTechniques } from "../game/techniques.js";
 import { STG, SV } from "../game/progress.js";
+import { isBirthdayEventActive } from "../birthday-event.js";
 import { ALLWEAPON } from "../game/weapons.js";
 import { XS, xSub, xSide, xbt, xh, xic } from "./menu.js";
 
@@ -96,7 +97,7 @@ function mineView(v) {
 }
 
 function foeView(v) {
-  const foes = enemyCatalog.all().filter((d) => d.art && (d.typeId !== 200 || SV.birthdayUnlocked));
+  const foes = enemyCatalog.all().filter((d) => d.art && (d.typeId !== 200 || isBirthdayEventActive()));
   const L = xh("x-sc");
   L.dataset.sc = "l";
   L.append(xh("x-h", `術士 ${foes.length} 種`));
