@@ -22,7 +22,7 @@ const boot = (stage) => {
 
 test("術士：所有一般敵人都是術士，有術式名稱，圖例以術式名稱開頭", () => {
   const all = enemyCatalog.all();
-  assert.ok(all.length >= 22, "原有 19 種 + 新增 3 種");
+  assert.ok(all.length >= 26, "原有術士、第二批 3 種與本次新增 3 種（含限定守衛）");
   for (const d of all) {
     assert.match(d.name, /術士$/, `${d.name} 要叫「○○術士」`);
     assert.ok(d.art, `${d.name} 沒有術式名稱`);
@@ -46,6 +46,11 @@ test("術士：新增的 3 種用宣告式攻擊開火，子彈設定存在且�
   }
   assert.equal(X.bulletCatalog.get("SEAL_TALISMAN").status.name, "seal");
   assert.equal(X.bulletCatalog.get("FIRE_BOLT").status.name, "burn");
+  assert.equal(X.bulletCatalog.get("WATER_LANCE").status.name, "slow");
+  assert.equal(X.bulletCatalog.get("MIST_ORB").status.name, "vuln");
+  assert.equal(X.bulletCatalog.get("WIND_CUTTER").hitEffect, "wind");
+  assert.equal(X.bulletCatalog.get("WATER_LANCE").visual, "water");
+  assert.equal(X.bulletCatalog.get("MIST_ORB").visual, "mist");
 });
 
 test("關卡：每個有目標波數的關卡都有簡介與主力術士，名稱都對得上；地形名稱都是已註冊的方塊", () => {
