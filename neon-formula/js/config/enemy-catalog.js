@@ -308,7 +308,7 @@ export class EnemyCatalog {
       shape: { sides: 8, innerRatio: 0.38 }, preferredDistance: 190, attackCooldown: 2.8, recoveryTime: 0.9,
       dodge: { skill: 0.3, mistakeChance: 0.35 },
       legend: "星塵守望：只在隱藏關卡現身的星願守衛。",
-      attack: { bullet: "RING_PELLET", count: 3, spread: 0.32 } },
+      attack: { bullet: "STAR_WISH_METEOR", count: 3, spread: 0.32 } },
   ];
 
   /** @type {Map<number, EnemyDefinition>} */
