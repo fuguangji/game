@@ -10,7 +10,7 @@ import { bossTele, drawAtmos, drawBossFx, isB, teleBeams } from "../game/boss.js
 import { CH, RC } from "../game/chips.js";
 import { aimT } from "../game/physics.js";
 import { EN, NEWT, drawItems } from "../game/pickups.js";
-import { ST } from "../game/progress.js";
+import { ST, SV, STG } from "../game/progress.js";
 import { drawChg, drawLZ } from "../game/ultimates.js";
 import { WP, applyLO } from "../game/weapons.js";
 import { icon } from "../icons.js";
@@ -1424,8 +1424,21 @@ export function showOv(over) {
   $("ov").classList.remove("h");
   xResult(over);
 }
+// 生日限定關卡：暫時借用「星願」出戰；通關後永久保留，未通關則下次一般關卡恢復原配置。
+let birthdayPreviousLoadout = null;
 // 按下出戰：套用裝備、初始化並進入 play
 export function start() {
+  if (ST().hidden) {
+    if (!SV.own.includes(13)) SV.own.push(13);
+    birthdayPreviousLoadout ??= [...G.LO];
+    G.LO = [13];
+  } else if (birthdayPreviousLoadout) {
+    G.LO = birthdayPreviousLoadout;
+    birthdayPreviousLoadout = null;
+    if (!SV.clr[STG.length] && SV.own.includes(13)) {
+      SV.own = SV.own.filter((id) => id !== 13);
+    }
+  }
   applyLO();
   setup();
   fsm.transition("play");
