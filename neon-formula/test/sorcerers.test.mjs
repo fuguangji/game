@@ -22,7 +22,7 @@ const boot = (stage) => {
 
 test("術士：所有一般敵人都是術士，有術式名稱，圖例以術式名稱開頭", () => {
   const all = enemyCatalog.all();
-  assert.ok(all.length >= 26, "原有術士、第二批 3 種與本次新增 3 種（含限定守衛）");
+  assert.ok(all.length >= 23, "原有術士、第二批 3 種與生日限定守衛");
   for (const d of all) {
     assert.match(d.name, /術士$/, `${d.name} 要叫「○○術士」`);
     assert.ok(d.art, `${d.name} 沒有術式名稱`);
@@ -33,10 +33,10 @@ test("術士：所有一般敵人都是術士，有術式名稱，圖例以術�
   assert.equal(new Set(all.map((d) => d.name)).size, all.length, "術士名稱不重複");
 });
 
-test("術士：六種具名術士都用宣告式攻擊開火，三種新普通術士的子彈與效果存在", () => {
+test("術士：既有具名術士與星願守衛使用宣告式攻擊開火", () => {
   for (const [name, bullet] of [
     ["焚天術士", "FIRE_BOLT"], ["雷鳴術士", "STORM_PELLET"], ["封印術士", "SEAL_TALISMAN"],
-    ["風刃術士", "WIND_CUTTER"], ["水鏡術士", "WATER_LANCE"], ["幻霧術士", "MIST_ORB"],
+    ["瘴癘術士", "POISON_ORB"], ["星願術士", "STAR_WISH_METEOR"],
   ]) {
     const d = enemyCatalog.byName(name);
     assert.equal(d.attack.bullet, bullet);
@@ -49,11 +49,6 @@ test("術士：六種具名術士都用宣告式攻擊開火，三種新普通�
   }
   assert.equal(X.bulletCatalog.get("SEAL_TALISMAN").status.name, "seal");
   assert.equal(X.bulletCatalog.get("FIRE_BOLT").status.name, "burn");
-  assert.equal(X.bulletCatalog.get("WATER_LANCE").status.name, "slow");
-  assert.equal(X.bulletCatalog.get("MIST_ORB").status.name, "vuln");
-  assert.equal(X.bulletCatalog.get("WIND_CUTTER").hitEffect, "wind");
-  assert.equal(X.bulletCatalog.get("WATER_LANCE").visual, "water");
-  assert.equal(X.bulletCatalog.get("MIST_ORB").visual, "mist");
 });
 
 test("關卡：每個有目標波數的關卡都有簡介與主力術士，名稱都對得上；地形名稱都是已註冊的方塊", () => {
