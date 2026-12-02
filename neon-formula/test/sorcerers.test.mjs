@@ -51,6 +51,14 @@ test("術士：既有具名術士與星願守衛使用宣告式攻擊開火", ()
   assert.equal(X.bulletCatalog.get("FIRE_BOLT").status.name, "burn");
 });
 
+test("生日限定關卡：保留星願守衛，並穿插既有術士，不新增敵人種類", () => {
+  const birthday = X.BIRTHDAY_STAGE;
+  assert.equal(birthday.hiddenEnemyType, enemyCatalog.byName("星願術士").typeId);
+  assert.ok(birthday.foes.length >= 5);
+  for (const name of birthday.foes) assert.doesNotThrow(() => enemyCatalog.byName(name));
+  assert.ok(birthday.foes.every((name) => name !== "星願術士"));
+  assert.equal(enemyCatalog.all().length, 23);
+});
 test("關卡：每個有目標波數的關卡都有簡介與主力術士，名稱都對得上；地形名稱都是已註冊的方塊", () => {
   const tileNames = new Set();
   for (let i = 1; X.tileDef(i); i++) tileNames.add(X.tileDef(i).name);
