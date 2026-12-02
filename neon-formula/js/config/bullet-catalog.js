@@ -58,7 +58,7 @@ export class BulletDefinition {
     } else this.#status = null;
     if (d.color != null && !HEX_COLOR.test(d.color)) throw new TypeError(`子彈 ${d.id} color = ${String(d.color)}`);
     this.#color = d.color ?? null;
-    const fxKinds = new Set(["meteor", "fire", "storm", "seal", "poison", "wind", "water", "mist"]);
+    const fxKinds = new Set(["meteor", "fire", "storm", "seal", "poison"]);
     if (d.visual != null && !fxKinds.has(d.visual)) throw new RangeError(`子彈 ${d.id} visual = ${String(d.visual)}`);
     if (d.hitEffect != null && !fxKinds.has(d.hitEffect)) throw new RangeError(`子彈 ${d.id} hitEffect = ${String(d.hitEffect)}`);
     this.#visual = d.visual ?? null;
@@ -114,10 +114,7 @@ export class BulletCatalog {
     { id: "FIRE_BOLT", speed: 260, damage: 9, radius: 5, color: "#ff8a4d", visual: "fire", hitEffect: "fire", status: { name: "burn", duration: 3 } },
     { id: "STORM_PELLET", speed: 210, damage: 7, radius: 5, color: "#ffe14a", visual: "storm", hitEffect: "storm" },
     { id: "SEAL_TALISMAN", speed: 230, damage: 5, radius: 6, color: "#7fffe0", lifetimeSeconds: 3.5, visual: "seal", hitEffect: "seal", status: { name: "seal", duration: 2 } },
-    // 新增普通術士：風刃擊退、水鏡減速、幻霧易傷。
-    { id: "WIND_CUTTER", speed: 315, damage: 7, radius: 5, color: "#8ee6ff", lifetimeSeconds: 2.8, visual: "wind", hitEffect: "wind" },
-    { id: "WATER_LANCE", speed: 245, damage: 6, radius: 6, color: "#4dbdff", lifetimeSeconds: 3.2, visual: "water", hitEffect: "water", status: { name: "slow", duration: 1.25 } },
-    { id: "MIST_ORB", speed: 185, damage: 5, radius: 8, color: "#b6a5d9", lifetimeSeconds: 4, visual: "mist", hitEffect: "mist", status: { name: "vuln", duration: 2 } },
+
     // 星願術士：星核流星，命中後短暫減速並引發畫面流星雨。
     { id: "STAR_WISH_METEOR", speed: 225, damage: 9, radius: 6, color: "#e8b8ff", lifetimeSeconds: 3.8, visual: "meteor", hitEffect: "meteor" },
     { id: "BOSS_ROCK", speed: 220, damage: 16, radius: 10, color: "#ffb040", lifetimeSeconds: 3, lifetimeScalesWithSpeedScale: true },
