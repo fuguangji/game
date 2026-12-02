@@ -33,8 +33,11 @@ test("術士：所有一般敵人都是術士，有術式名稱，圖例以術�
   assert.equal(new Set(all.map((d) => d.name)).size, all.length, "術士名稱不重複");
 });
 
-test("術士：新增的 3 種用宣告式攻擊開火，子彈設定存在且封印符帶有術式熔斷", () => {
-  for (const [name, bullet] of [["焚天術士", "FIRE_BOLT"], ["雷鳴術士", "STORM_PELLET"], ["封印術士", "SEAL_TALISMAN"]]) {
+test("術士：六種具名術士都用宣告式攻擊開火，三種新普通術士的子彈與效果存在", () => {
+  for (const [name, bullet] of [
+    ["焚天術士", "FIRE_BOLT"], ["雷鳴術士", "STORM_PELLET"], ["封印術士", "SEAL_TALISMAN"],
+    ["風刃術士", "WIND_CUTTER"], ["水鏡術士", "WATER_LANCE"], ["幻霧術士", "MIST_ORB"],
+  ]) {
     const d = enemyCatalog.byName(name);
     assert.equal(d.attack.bullet, bullet);
     assert.ok(X.bulletCatalog.has(bullet));
