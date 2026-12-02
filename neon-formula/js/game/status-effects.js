@@ -57,6 +57,18 @@ export const STATUS = Object.freeze({
     label: "加速", color: "#ffb84d", icon: "fast", defaultDuration: 2.2, maxStacks: 2,
     speedMul: (n) => 2,
   },
+  /** 星願：短時間提升移動速度，並持續回復少量生命。 */
+  regen: {
+    label: "星光祝福", color: "#e8b8ff", icon: "heal", defaultDuration: 5,
+    speedMul: () => 1.2,
+    onTick(p, s, dt) {
+      s.acc += dt;
+      while (s.acc >= 0.5) {
+        s.acc -= 0.5;
+        p.hp = Math.min(p.mhp, p.hp + p.mhp * 0.01);
+      }
+    },
+  },
   burn: {
     label: "灼燒", color: "#ff5c5c", icon: "fire", defaultDuration: 3, maxStacks: 3,
     /** 每 0.5 秒扣血，層數越多越痛；用安靜扣血，不會每次都震動閃紅 */
