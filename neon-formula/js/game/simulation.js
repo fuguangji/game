@@ -511,6 +511,7 @@ export function update(dt) {
         } else if (b.hitFx === "poison") {
           burst(G.pl.x, G.pl.y, "#3dff67", 18, 140, 3.2, 0.6);
           G.fxs.push({ k: "c", x: G.pl.x, y: G.pl.y, r: 46, t: 0.42, max: 0.42, col: "#3dff67" });
+        }
         if (b.eff === 3) {
           applyStatus(G.pl, "slow", { duration: 2.6, stack: true });
           burst(G.pl.x, G.pl.y, "#bfefff", 8, 120, 2, 0.4);
