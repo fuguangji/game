@@ -339,6 +339,29 @@ class WeaponCatalog {
       description:
         "術式·雪音輕彈｜冰步／暖霧／雪崩／寂雪｜術式場：長夜白雪",
     },
+    {
+      name: "星願",
+      color: "#e8b8ff",
+      projectilesPerShot: 1,
+      spreadAngle: 0,
+      damage: 24,
+      projectileSpeed: 820,
+      projectileLifetime: 0.8,
+      fireCooldown: 0.24,
+      ammoCost: 1,
+      knockback: 180,
+      projectileRadius: 4,
+      accuracySpread: 0.008,
+      muzzleParameter: 0.05,
+      wallDamage: 0.5,
+      automaticFire: 1,
+      aimPreviewMode: "l",
+      id: 13,
+      magazineCapacity: 24,
+      ammoInMagazine: 24,
+      reloadDuration: 1.0,
+      description: "生日限定術式·星願綻放｜星願迴響",
+    },
   ];
 
   // 舊欄位縮寫 → 正式欄位名稱；僅供本 class 內部正規化。

@@ -86,11 +86,13 @@ export function startWave() {
   for (let k = 0; k < n; k++) {
     // 主力術士（關卡表的 foes）權重 ×3；其餘已解鎖的術士各 ×1，所以關卡有主題但不會只有那幾種
     const unlocked = enemyCatalog.typesUnlockedBy(G.wave);
-    const pool = [...unlocked, ...stageFoeIds(unlocked), ...stageFoeIds(unlocked)];
+    const birthdayStage = !!ST().hidden;
+    const pool = birthdayStage ? [ST().hiddenEnemyType] : [...unlocked, ...stageFoeIds(unlocked), ...stageFoeIds(unlocked)];
     if (!pool.length) pool.push(0);
-    const nw = NEWT(),
-      t =
-        k < nw.length * 2
+    const nw = birthdayStage ? [] : NEWT(),
+      t = birthdayStage
+        ? ST().hiddenEnemyType
+        : k < nw.length * 2
           ? nw[k % nw.length]
           : pool[(Math.random() * pool.length) | 0];
     const p = empty(380, G.pl, 760);
@@ -105,7 +107,7 @@ export function startWave() {
     G.banner = 3;
     flash(EL_COL, 0.5, 0.4);
   }
-  if (bw) {
+  if (bw && !ST().hidden) {
     const p = empty(380, G.pl, 760);
     if (p) {
       const bi = bossIndexAt(G.wave);

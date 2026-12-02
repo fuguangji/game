@@ -6,7 +6,8 @@ import { platform } from "../core/platform.js";
 import { $ } from "../core/viewport.js";
 import { CH, CHS, RC, chipSum, modW } from "../game/chips.js";
 import { buyW } from "../game/pickups.js";
-import { CC, ST, STG, SV, WPC, WPR, save } from "../game/progress.js";
+import { BIRTHDAY_STAGE, CC, ST, STG, SV, WPC, WPR, save } from "../game/progress.js";
+import { toast } from "./feedback.js";
 import { rdOpen } from "../game/redeem.js";
 import { startTrain } from "../game/training.js";
 import { startTutorial } from "../game/tutorial.js";
@@ -44,6 +45,19 @@ export function xLobby(v) {
     `${xEmb()}<div class="x-wm">NEON-FORMULA</div><div class="x-tag">霓虹幾何，瞄準與閃避</div><div class="x-hs"><span><b>${G.best}</b>最高分</span><span><b>${cl}/8</b>關卡通關</span><span><b>${SV.own.length}/${ALLWEAPON.getWeapon().length}</b>槍械解鎖</span></div>`,
   );
   hero.append(controlCard()); // 首頁操作簡圖：預設顯示目前平台（電腦／手機），可切換
+  // 隱藏彩蛋：連點標題五次，解鎖只在這個存檔中出現的生日關卡。
+  if (!SV.birthdayUnlocked) {
+    let taps = 0;
+    hero.querySelector(".x-wm")?.addEventListener("click", () => {
+      taps++;
+      if (taps < 5) return;
+      SV.birthdayUnlocked = true;
+      SV.sel = STG.length;
+      save();
+      toast("已發現隱藏關卡：未寄出的星光", { type: "success", duration: 4200 });
+      xGo("k");
+    });
+  }
   const lst = xh("x-pair");
   const r1 = xbt(
     "x-cd",
@@ -299,11 +313,12 @@ export function xStage(v) {
   L.dataset.sc = "l";
   L.append(xh("x-h", "關卡"));
   const g = xh("x-lst");
-  STG.forEach((s, i) => {
-    const ok = i === 0 || SV.clr[i - 1];
+  const stages = [...STG, ...(SV.birthdayUnlocked ? [BIRTHDAY_STAGE] : [])];
+  stages.forEach((s, i) => {
+    const ok = s.hidden || i === 0 || SV.clr[i - 1];
     const d = xbt(
       "x-cd" + (SV.sel === i ? " on" : "") + (ok ? "" : " lk"),
-      `<span class="x-tx"><b>${s.n}</b><small>${s.g ? "目標 " + s.g + " 波 · BOSS " + (bossCatalog.find(s.boss ?? i)?.name ?? "—") : "無盡模式 · 每 5 波一隻 BOSS"}</small></span><span class="rt">${ok ? (SV.clr[i] ? "已通關" : SV.sb[i] ? "最佳 " + SV.sb[i] + " 波" : "") : "通關上一關解鎖"}</span>`,
+      `<span class="x-tx"><b>${s.n}</b><small>${s.hidden ? "隱藏敵人 · 5 波試煉" : s.g ? "目標 " + s.g + " 波 · BOSS " + (bossCatalog.find(s.boss ?? i)?.name ?? "—") : "無盡模式 · 每 5 波一隻 BOSS"}</small></span><span class="rt">${ok ? (SV.clr[i] ? "已通關" : SV.sb[i] ? "最佳 " + SV.sb[i] + " 波" : "") : "通關上一關解鎖"}</span>`,
       () => {
         if (!ok) return;
         SV.sel = i;
@@ -322,8 +337,16 @@ export function xStage(v) {
   const foes = (s.foes ?? []).map((n) => `<span class="x-fo"><i style="background:${enemyCatalog.byName(n).color}"></i>${n}</span>`).join("");
   dt.innerHTML = `<div class="x-stn">${s.n}</div>${s.d ? `<div class="x-ds">${s.d}</div>` : ""}${foes ? `<div class="x-ds">主力術士：${foes}</div>` : ""}<div class="x-kv4"><span>目標<b>${s.g ? s.g + " 波" : "無盡"}</b></span><span>敵人血量<b>×${s.hm}</b></span><span>金幣加成<b>×${s.cm}</b></span><span>最佳紀錄<b>${SV.sb[i] ? SV.sb[i] + " 波" : "—"}</b></span></div>`;
   const bi = s.boss ?? i,
-    b = s.g ? bossRows()[bi] : null;
-  if (b) {
+    b = s.g && !s.hidden ? bossRows()[bi] : null;
+  if (s.hidden) {
+    const e = enemyCatalog.byName(s.foes[0]);
+    const bx = xh("x-boss");
+    bx.append(
+      xic("e" + e.typeId, e.color, 34),
+      xh("x-tx", `<b style="color:${e.color}">${e.name}</b><small>生日限定敵人</small><p>${e.legend}</p>`),
+    );
+    dt.append(bx);
+  } else if (b) {
     const bx = xh("x-boss");
     bx.append(
       xic("e" + bossCatalog.get(bi).typeId, b[1], 34),

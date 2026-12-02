@@ -12,3 +12,4 @@ import "./leiyuan.js";
 import "./shuangjing.js";
 import "./liuli.js";
 import "./chuxue.js";
+import "./birthday.js";

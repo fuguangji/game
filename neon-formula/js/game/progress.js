@@ -11,6 +11,8 @@ import { endTrain } from "./training.js";
 import { xPause } from "../ui/menu.js";
 import { showOv } from "../ui/render.js";
 import { onlineState } from "./online-state.js";
+import { confirmDialog } from "../ui/feedback.js";
+import { BIRTHDAY_CLEAR_MESSAGE } from "../birthday-event.js";
 
 export const SV = {
   coins: 0,
@@ -27,6 +29,7 @@ export const SV = {
   char: 0,
   items: { heal: 2, shield: 1, ammo: 1 },
   bagSel: ["heal", "shield", "ammo"],
+  birthdayUnlocked: false, // 隱藏生日關卡是否已被發現
   sv: 1, // 關卡表版本（見 migrateSave）；舊存檔沒有這個欄位，載入時會補成 1
 };
 /** 把存檔合併進預設值；型別不符或不是有限數的欄位一律忽略（防止存檔損毀或被竄改） */
@@ -124,7 +127,7 @@ export const STG = [
     { n: "無盡深淵", d: "沒有終點的深淵：所有術士與所有地形，撐得越久越強。", g: 0, hm: 2.4, cm: 3, dn: 0.235, c: "#ffd23a",
       terrain: { 炸藥桶: 0.012, 冰面: 0.02, 岩漿地板: 0.02, 毒氣地板: 0.02, 磁化地板: 0.02, 治療泉: 0.006 } },
   ],
-  ST = () => STG[SV.sel] || STG[0];
+  ST = () => (SV.birthdayUnlocked && SV.sel === STG.length ? BIRTHDAY_STAGE : STG[SV.sel]) || STG[0];
 
 /**
  * 第 wave 波（Boss 波）要出哪一隻 Boss 的順序。
@@ -139,6 +142,21 @@ export function bossAppearance(index) {
   const first = 5 * (index + 1), cycle = 5 * bossCatalog.count;
   return [...stages, `無盡模式第 ${first} 波起每 ${cycle} 波`].join("；");
 }
+// 關卡表之外的生日限定關卡；不改動既有關卡索引與無盡模式位置。
+export const BIRTHDAY_STAGE = Object.freeze({
+  n: "未寄出的星光",
+  d: "一座只在星夜開啟的試煉場。所有波次都由同一位隱藏守衛守候。",
+  g: 5,
+  hm: 1.35,
+  cm: 1,
+  dn: 0.08,
+  c: "#e8b8ff",
+  hidden: true,
+  hiddenEnemyType: 200,
+  foes: ["星願術士"],
+  terrain: {},
+});
+
 // 通關結算
 export function win() {
   G.cor += Math.ceil(ST().g / 3);
@@ -151,7 +169,12 @@ export function win() {
   bankChips();
   SV.clr[SV.sel] = 1;
   SV.sb[SV.sel] = Math.max(SV.sb[SV.sel] || 0, G.wave);
+  const birthdayClear = !!ST().hidden;
+  if (birthdayClear && !SV.own.includes(13)) SV.own.push(13); // 通關獎勵：限定術式武器「星願」
   save();
+  if (birthdayClear && typeof document !== "undefined") {
+    setTimeout(() => { void confirmDialog(BIRTHDAY_CLEAR_MESSAGE); }, 700);
+  }
   G.overT = 0.6;
   G.shown = 0;
 }
@@ -222,7 +245,7 @@ save = () => {
 UL = (k) => (SV.up[k] || 0) + ((G.CHR && G.CHR["L" + k]) || 0);
 WPR = [
     // 武器價格（索引＝武器編號，見 weapons.js 的順序）：青羽鎩、未雨鎩、閃霰劍、塵流懸液、噐體熔融、銘骨衍枝曲、驥隱流楓、符咒（起始，免費）、泱懸伏鏢、霆淵弓、霜鏡扇、琉璃盞、初雪笛
-    1000, 1000, 1300, 1000, 1200, 1000, 1400, 0, 1000, 1500, 1300, 1400, 1200
+    1000, 1000, 1300, 1000, 1200, 1000, 1400, 0, 1000, 1500, 1300, 1400, 1200, 99999999
   ];
 WPC = Array(WPR.length).fill("coins");
 UC = {

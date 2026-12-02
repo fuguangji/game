@@ -41,7 +41,7 @@ export function domainFacts(d) {
 export const stagesOfFoe = (name) => STG.filter((s) => s.foes?.includes(name)).map((s) => s.n);
 
 function mineView(v) {
-  const techs = allTechniques();
+  const techs = allTechniques().filter((t) => t.weapon !== "星願" || SV.own.includes(13));
   const weapons = ALLWEAPON.getWeapon();
   if (!techs.length) return v.append(xh("x-ds", "還沒有任何術式。"));
   if (!techs.some((t) => t.weapon === XS.tdSel)) XS.tdSel = techs[0].weapon;
@@ -96,7 +96,7 @@ function mineView(v) {
 }
 
 function foeView(v) {
-  const foes = enemyCatalog.all().filter((d) => d.art);
+  const foes = enemyCatalog.all().filter((d) => d.art && (d.typeId !== 200 || SV.birthdayUnlocked));
   const L = xh("x-sc");
   L.dataset.sc = "l";
   L.append(xh("x-h", `術士 ${foes.length} 種`));
