@@ -10,7 +10,7 @@ import { burst, cell, empty, hitCell, hurt, mv } from "./battle.js";
 import { compactInPlace, releaseParticle } from "./world-helpers.js";
 import { onlineMatch } from "./online-match.js";
 import { onlineState } from "./online-state.js";
-import { aiExtra, detonate, dm, dodge, frz, isB } from "./boss.js";
+import { aiExtra, detonate, dm, dodge, flash, frz, isB } from "./boss.js";
 
 import { updEW, updEn } from "./enemy-ai.js";
 import { flow } from "./pathfinding.js";
@@ -465,6 +465,53 @@ export function update(dt) {
         hurt(b.dmg);
         if (b.st) applyStatus(G.pl, b.st.name, b.st);
         if (b.eff === 1) applyStatus(G.pl, "slow", { duration: 2.2 });
+        // 具名術士彈命中：視覺衝擊之外，也帶有短暫且可辨識的戰鬥效果。
+        if (b.hitFx === "meteor") {
+          applyStatus(G.pl, "slow", { duration: 0.9 });
+          burst(G.pl.x, G.pl.y, "#e8b8ff", 22, 260, 3.2, 0.58);
+          G.fxs.push({ k: "w", x: G.pl.x, y: G.pl.y, r: 105, t: 0.42, max: 0.42, col: "#e8b8ff" });
+          const vw = G.W / G.S, vh = G.H / G.S;
+          for (let q = 0; q < 5; q++) {
+            const t = 0.34 + Math.random() * 0.2;
+            G.fxs.push({
+              k: "meteor",
+              x: G.camx + Math.random() * vw,
+              y: G.camy + Math.random() * vh,
+              a: 2.15 + (Math.random() - 0.5) * 0.5,
+              len: 75 + Math.random() * 85,
+              t, max: t,
+              col: q % 2 ? "#ffffff" : "#e8b8ff",
+            });
+          }
+          flash("#e8b8ff", 0.16, 0.18);
+          G.shake = Math.max(G.shake, 3.5);
+        } else if (b.hitFx === "fire") {
+          burst(G.pl.x, G.pl.y, "#ff8a4d", 16, 210, 3, 0.48);
+          G.fxs.push({ k: "w", x: G.pl.x, y: G.pl.y, r: 58, t: 0.28, max: 0.28, col: "#ff8a4d" });
+          flash("#ff8a4d", 0.1, 0.09);
+        } else if (b.hitFx === "storm") {
+          applyStatus(G.pl, "slow", { duration: 0.55 });
+          burst(G.pl.x, G.pl.y, "#ffe14a", 14, 220, 2.5, 0.42);
+          for (let q = 0; q < 2; q++) {
+            const t = 0.2;
+            G.fxs.push({
+              k: "bolt",
+              x: G.pl.x + (Math.random() - 0.5) * 34,
+              y: G.pl.y + (Math.random() - 0.5) * 24,
+              y0: G.pl.y - 58 - Math.random() * 35,
+              seed: Math.random() * 100,
+              t, max: t, col: "#ffe14a",
+            });
+          }
+          flash("#ffe14a", 0.1, 0.08);
+        } else if (b.hitFx === "seal") {
+          burst(G.pl.x, G.pl.y, "#7fffe0", 14, 170, 2.6, 0.45);
+          G.fxs.push({ k: "cring", x: G.pl.x, y: G.pl.y, r: 48, t: 0.34, max: 0.34, col: "#7fffe0" });
+          flash("#7fffe0", 0.12, 0.1);
+        } else if (b.hitFx === "poison") {
+          burst(G.pl.x, G.pl.y, "#3dff67", 18, 140, 3.2, 0.6);
+          G.fxs.push({ k: "c", x: G.pl.x, y: G.pl.y, r: 46, t: 0.42, max: 0.42, col: "#3dff67" });
+        }
         if (b.eff === 3) {
           applyStatus(G.pl, "slow", { duration: 2.6, stack: true });
           burst(G.pl.x, G.pl.y, "#bfefff", 8, 120, 2, 0.4);
