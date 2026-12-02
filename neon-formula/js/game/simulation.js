@@ -511,6 +511,22 @@ export function update(dt) {
         } else if (b.hitFx === "poison") {
           burst(G.pl.x, G.pl.y, "#3dff67", 18, 140, 3.2, 0.6);
           G.fxs.push({ k: "c", x: G.pl.x, y: G.pl.y, r: 46, t: 0.42, max: 0.42, col: "#3dff67" });
+        } else if (b.hitFx === "wind") {
+          const dx = G.pl.x - b.x, dy = G.pl.y - b.y, d = Math.hypot(dx, dy) || 1;
+          G.pl.pvx += (dx / d) * 230;
+          G.pl.pvy += (dy / d) * 230;
+          burst(G.pl.x, G.pl.y, "#8ee6ff", 18, 240, 2.8, 0.42);
+          G.fxs.push({ k: "cring", x: G.pl.x, y: G.pl.y, r: 76, t: 0.32, max: 0.32, col: "#8ee6ff" });
+          flash("#8ee6ff", 0.08, 0.08);
+        } else if (b.hitFx === "water") {
+          burst(G.pl.x, G.pl.y, "#4dbdff", 18, 180, 3, 0.52);
+          G.fxs.push({ k: "w", x: G.pl.x, y: G.pl.y, r: 88, t: 0.38, max: 0.38, col: "#4dbdff" });
+          G.fxs.push({ k: "cring", x: G.pl.x, y: G.pl.y, r: 52, t: 0.3, max: 0.3, col: "#ffffff" });
+          flash("#4dbdff", 0.07, 0.07);
+        } else if (b.hitFx === "mist") {
+          burst(G.pl.x, G.pl.y, "#b6a5d9", 24, 110, 4.2, 0.8);
+          G.fxs.push({ k: "c", x: G.pl.x, y: G.pl.y, r: 78, t: 0.62, max: 0.62, col: "#b6a5d9" });
+          flash("#b6a5d9", 0.08, 0.1);
         }
         if (b.eff === 3) {
           applyStatus(G.pl, "slow", { duration: 2.6, stack: true });
