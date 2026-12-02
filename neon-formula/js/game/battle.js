@@ -87,11 +87,15 @@ export function startWave() {
     // 主力術士（關卡表的 foes）權重 ×3；其餘已解鎖的術士各 ×1，所以關卡有主題但不會只有那幾種
     const unlocked = enemyCatalog.typesUnlockedBy(G.wave);
     const birthdayStage = !!ST().hidden;
-    const pool = birthdayStage ? [ST().hiddenEnemyType] : [...unlocked, ...stageFoeIds(unlocked), ...stageFoeIds(unlocked)];
+    const birthdayFoes = birthdayStage ? ST().foes.map((name) => enemyCatalog.byName(name).typeId) : [];
+    // 星願術士保留較高權重；其他既有術士穿插出現。最終波至少有一位星願守衛。
+    const pool = birthdayStage
+      ? [ST().hiddenEnemyType, ST().hiddenEnemyType, ...birthdayFoes]
+      : [...unlocked, ...stageFoeIds(unlocked), ...stageFoeIds(unlocked)];
     if (!pool.length) pool.push(0);
     const nw = birthdayStage ? [] : NEWT(),
       t = birthdayStage
-        ? ST().hiddenEnemyType
+        ? (G.wave === ST().g && k === 0 ? ST().hiddenEnemyType : pool[(Math.random() * pool.length) | 0])
         : k < nw.length * 2
           ? nw[k % nw.length]
           : pool[(Math.random() * pool.length) | 0];
