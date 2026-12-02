@@ -11,7 +11,7 @@ import { endTrain } from "./training.js";
 import { xPause } from "../ui/menu.js";
 import { showOv } from "../ui/render.js";
 import { onlineState } from "./online-state.js";
-import { confirmDialog } from "../ui/feedback.js";
+import { birthdayCelebrationDialog } from "../ui/feedback.js";
 import { BIRTHDAY_CLEAR_MESSAGE, isBirthdayEventActive } from "../birthday-event.js";
 
 export const SV = {
@@ -173,7 +173,7 @@ export function win() {
   if (birthdayClear && !SV.own.includes(13)) SV.own.push(13); // 通關獎勵：限定術式武器「星願」
   save();
   if (birthdayClear && typeof document !== "undefined") {
-    setTimeout(() => { void confirmDialog(BIRTHDAY_CLEAR_MESSAGE); }, 700);
+    setTimeout(() => { void birthdayCelebrationDialog(BIRTHDAY_CLEAR_MESSAGE); }, 700);
   }
   G.overT = 0.6;
   G.shown = 0;
