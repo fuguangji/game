@@ -11,8 +11,6 @@ import { CH, RC } from "../game/chips.js";
 import { aimT } from "../game/physics.js";
 import { EN, NEWT, drawItems } from "../game/pickups.js";
 import { ST } from "../game/progress.js";
-import { confirmDialog } from "./feedback.js";
-import { BIRTHDAY_ENTRY_PROMPT } from "../birthday-event.js";
 import { drawChg, drawLZ } from "../game/ultimates.js";
 import { WP, applyLO } from "../game/weapons.js";
 import { icon } from "../icons.js";
@@ -1428,19 +1426,10 @@ export function showOv(over) {
 }
 // 按下出戰：套用裝備、初始化並進入 play
 export function start() {
-  const launch = () => {
-    applyLO();
-    setup();
-    fsm.transition("play");
-    $("ov").classList.add("h");
-  };
-  if (ST().hidden) {
-    void confirmDialog(BIRTHDAY_ENTRY_PROMPT).then((accepted) => {
-      if (accepted) launch();
-    });
-    return;
-  }
-  launch();
+  applyLO();
+  setup();
+  fsm.transition("play");
+  $("ov").classList.add("h");
 }
 
 /** 本模組「載入時才執行」的程式（填入資料表、註冊事件…）。由 main.js 依原本順序呼叫，避免模組互相引用時的載入順序問題。 */
