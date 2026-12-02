@@ -15,6 +15,8 @@ export function spawnEnemyBullet(x, y, angle, def, color) {
   G.bl.push({
     eff: def.effect,
     st: def.status,
+    vis: def.visual,
+    hitFx: def.hitEffect,
     hm2: def.isHoming,
     x,
     y,
