@@ -35,7 +35,7 @@ export const BIRTHDAY_EVENT_PROMPT = {
 
 export const BIRTHDAY_CLEAR_MESSAGE = {
   title: "HAPPY BIRTHDAY",
-  body: "榆，生日快樂！希望新的一歲能有更多值得期待的事，也希望每一次探索，都能遇見屬於你自己的星光。",
+  body: "生日快樂！希望新的一歲能有更多值得期待的事，也希望每一次探索，都能遇見屬於你自己的星光。",
   confirmText: "收下祝福",
   cancelText: "關閉",
 };
