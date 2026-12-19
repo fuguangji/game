@@ -35,6 +35,7 @@
       body {
         margin: 0;
         min-width: 320px;
+        overflow-x: hidden;
         background:
           radial-gradient(
             ellipse at 80% 12%,
@@ -690,13 +691,19 @@
         }
         .system-art {
           position: absolute;
-          right: -100px;
-          top: 35px;
+          right: -150px;
+          top: 0;
           width: 360px;
           min-height: 360px;
-          opacity: 0.42;
+          opacity: 0.22;
           z-index: -1;
           transform: scale(0.9);
+          pointer-events: none;
+        }
+        /* 手機上裝飾標籤會被推出畫面外，直接隱藏 */
+        .art-label,
+        .art-coordinate {
+          display: none;
         }
         .system-art:before {
           width: 300px;
